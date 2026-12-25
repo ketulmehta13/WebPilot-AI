@@ -330,6 +330,16 @@ async def test_missing_api_key_fails_clearly(store, settings, spec):
 
 
 # ── AI providers ─────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(("name", "expected"), [
+    ("ConnectError", "could not reach gemini"), ("APIConnectionError", "could not reach gemini"), ("ReadTimeout", "not responding"),
+])
+def test_unreachable_providers_are_explained(name, expected):
+    cause = type(name, (Exception,), {})("getaddrinfo failed: secret.host")
+    message = explain(cause, "gemini", "some-model")
+    assert expected in message
+    assert "secret" not in message
+
+
 @pytest.mark.parametrize(("attribute", "status", "expected"), [
     ("code", 503, "overloaded"), ("status_code", 529, "overloaded"), ("status_code", 429, "usage limit"),
     ("status_code", 401, "API key"), ("code", 404, "no model named"), ("code", "invalid_request", "returned an error"),
