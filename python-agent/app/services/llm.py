@@ -39,10 +39,15 @@ def build_model(settings: Settings, provider: str) -> tuple[BaseChatModel, str, 
 
 def explain(error: BaseException, provider: str, name: str) -> str:
     """What the user can do about it. The provider's own text stays in the log: it can contain account details."""
-    status, cause = None, error
+    status, cause, kinds = None, error, ""
     while cause is not None and not isinstance(status, int):
         status = getattr(cause, "status_code", None) or getattr(cause, "code", None)
+        kinds += type(cause).__name__
         cause = cause.__cause__
+    if not isinstance(status, int) and "Connect" in kinds:  # ConnectError, ConnectTimeout, APIConnectionError
+        return f"The agent engine could not reach {provider}. Check its internet connection and DNS, then run the task again."
+    if not isinstance(status, int) and "Timeout" in kinds:
+        status = 504
     if status in (500, 502, 503, 504, 529):
         return f"{name} ({provider}) is overloaded or not responding. Try again later, or set another model in the agent engine."
     if status == 429:

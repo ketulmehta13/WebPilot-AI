@@ -11,7 +11,6 @@ import { forgotPasswordSchema, resetPasswordSchema } from "@/lib/validations/aut
 import { Field } from "./field";
 import { IconInput, PasswordInput } from "./icon-input";
 
-const linkClass = "link";
 // Read when the form is sent. The part after "#" is never sent to a server by the browser itself.
 const tokenFromLink = () => window.location.hash.slice(1);
 
@@ -20,7 +19,7 @@ function Done({ title, children, href, action }) {
     <div role="status">
       <h1 className="text-title">{title}</h1>
       <p className="mt-3 text-sm text-muted-foreground">{children}</p>
-      <p className="mt-6 text-sm"><Link href={href} className={linkClass}>{action}</Link></p>
+      <p className="mt-6 text-sm"><Link href={href} className="link">{action}</Link></p>
     </div>
   );
 }
@@ -52,7 +51,7 @@ export function ForgotPassword() {
         <Problem error={errors.root} />
         <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>{isSubmitting && <Loader2 className="animate-spin" />}Send link</Button>
       </form>
-      <p className="mt-6 text-sm"><Link href="/login" className={linkClass}>Back to sign in</Link></p>
+      <p className="mt-6 text-sm"><Link href="/login" className="link">Back to sign in</Link></p>
     </>
   );
 }
@@ -82,7 +81,7 @@ export function ResetPassword() {
         <Problem error={errors.root} />
         <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>{isSubmitting && <Loader2 className="animate-spin" />}Save password</Button>
       </form>
-      <p className="mt-6 text-sm"><Link href="/forgot-password" className={linkClass}>Send a new link</Link></p>
+      <p className="mt-6 text-sm"><Link href="/forgot-password" className="link">Send a new link</Link></p>
     </>
   );
 }

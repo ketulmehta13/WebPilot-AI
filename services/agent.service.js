@@ -5,7 +5,7 @@ import { signatureHeaders } from "@/lib/signing";
 
 const TIMEOUT_MS = 8_000;
 
-export class AgentUnavailable extends AppError {
+class AgentUnavailable extends AppError {
   constructor(message = "The agent engine is not reachable right now.") {
     super(502, "AGENT_UNAVAILABLE", message);
   }
