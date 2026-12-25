@@ -97,5 +97,5 @@ async def _pipe(source: asyncio.StreamReader, sink: asyncio.StreamWriter) -> Non
             await sink.drain()
         if sink.can_write_eof():
             sink.write_eof()
-    except OSError:
+    except (OSError, RuntimeError):  # uvloop raises RuntimeError when the other side has already closed
         pass

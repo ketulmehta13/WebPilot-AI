@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.browser.policy import NetworkPolicy, is_public
-from app.browser.proxy import EgressProxy
+from app.browser.proxy import EgressProxy, _pipe
 from app.errors import PolicyViolation
 from app.main import create_app
 from app.services.dispatcher import CALLBACK_PATH, Dispatcher
@@ -352,3 +352,13 @@ def test_provider_errors_are_explained(attribute, status, expected):
     for error in (cause, wrapper):
         message = explain(error, "gemini", "some-model")
         assert expected in message and "secret" not in message
+
+
+async def test_proxy_survives_a_connection_closed_early():
+    class Closed:
+        def can_write_eof(self): return True
+        def write_eof(self): raise RuntimeError("the handler is closed")
+
+    source = asyncio.StreamReader()
+    source.feed_eof()
+    await _pipe(source, Closed())
