@@ -11,8 +11,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
-    "db:indexes": "node --env-file-if-exists=.env.local scripts/sync-indexes.mjs",
-    "test:e2e": "playwright test"
+    "db:indexes": "node --env-file-if-exists=.env.local scripts/sync-indexes.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.29",

@@ -71,7 +71,7 @@ python -m venv .venv
 ## Tests
 
 ```bash
-npm test                                   # web app, against a real MongoDB process
+npm test                                   # web app: API against a real MongoDB process, and components
 npm run lint && npm run build
 cd python-agent && .venv/bin/pytest        # engine, with real Chromium and a scripted model
 ```
