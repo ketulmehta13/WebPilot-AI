@@ -58,7 +58,7 @@ function DailyChart({ title, data, series }) {
       </div>
       <div className="h-56" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+          <BarChart accessibilityLayer={false} data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--grid)" />
             <XAxis dataKey="date" tickFormatter={shortDay} tickLine={false} axisLine={{ stroke: "var(--grid)" }} minTickGap={32} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
             <YAxis allowDecimals={false} tickFormatter={compact} tickLine={false} axisLine={false} width={44} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />

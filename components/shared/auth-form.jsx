@@ -69,12 +69,12 @@ export function AuthForm({ mode }) {
         </Field>
         {isNew && <Strength control={control} />}
         {isNew && <Field label="Confirm password" error={errors.confirmation}>{(p) => <PasswordInput {...p} {...register("confirmation")} autoComplete="new-password" />}</Field>}
-        {!isNew && <p className="text-right text-[13px]"><Link href="/forgot-password" className="link pointer-coarse:inline-block pointer-coarse:py-3">Forgot password?</Link></p>}
+        {!isNew && <p className="text-right text-[13px]"><Link href="/forgot-password" prefetch={false} className="link pointer-coarse:inline-block pointer-coarse:py-3">Forgot password?</Link></p>}
         {errors.root && <p role="alert" className="text-sm text-destructive-text">{errors.root.message}</p>}
         <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>{isSubmitting && <Loader2 className="animate-spin" />}{submitLabel}</Button>
         {isNew && <p className="text-xs text-muted-foreground">Use WebPilot only on websites where you are allowed to automate tasks.</p>}
       </form>
-      <p className="mt-6 text-center text-sm text-muted-foreground">{other[0]} <Link href={other[1]} className="link">{other[2]}</Link></p>
+      <p className="mt-6 text-center text-sm text-muted-foreground">{other[0]} <Link href={other[1]} prefetch={false} className="link">{other[2]}</Link></p>
     </>
   );
 }

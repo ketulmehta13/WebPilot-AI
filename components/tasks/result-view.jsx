@@ -61,7 +61,7 @@ export function ResultView({ result }) {
       {sources.length > 0 && (
         <div className="text-sm">
           <h2 className="text-section">Pages used</h2>
-          <ul className="mt-1 space-y-1">{sources.map((s) => <li key={s.url}><External href={s.url}>{s.title}</External></li>)}</ul>
+          <ul className="mt-1 space-y-1 pointer-coarse:[&_a]:inline-block pointer-coarse:[&_a]:py-3">{sources.map((s) => <li key={s.url}><External href={s.url}>{s.title}</External></li>)}</ul>
         </div>
       )}
     </section>
