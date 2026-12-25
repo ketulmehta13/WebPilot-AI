@@ -1,0 +1,83 @@
+"""LangGraph orchestration. Each agent names its successor in state["next"].
+
+planner -> navigator -> safety -> executor -> navigator ... -> verifier -> reporter
+             |  ^          |          |
+             v  |          +-> recovery <-+   (back to navigator, to planner, or on to verifier)
+          extractor
+"""
+
+import time
+import uuid
+
+from langgraph.graph import END, START, StateGraph
+
+from app.agents.executor import executor
+from app.agents.extractor import extractor
+from app.agents.navigator import navigator
+from app.agents.planner import planner
+from app.agents.recovery import recovery
+from app.agents.reporter import reporter
+from app.agents.safety import safety
+from app.agents.verifier import verifier
+from app.graph.context import RunContext
+from app.graph.state import RunState
+
+ROUTES = {
+    "planner": (planner, ["navigator"]),
+    "navigator": (navigator, ["safety", "extractor", "verifier", "recovery"]),
+    "safety": (safety, ["executor", "navigator", "recovery"]),
+    "executor": (executor, ["navigator", "recovery"]),
+    "extractor": (extractor, ["navigator"]),
+    "recovery": (recovery, ["navigator", "planner", "verifier"]),
+    "verifier": (verifier, ["reporter", "navigator"]),
+    "reporter": (reporter, ["end"]),
+}
+
+
+def build_graph(ctx: RunContext):
+    graph = StateGraph(RunState)
+    for name, (agent, targets) in ROUTES.items():
+        graph.add_node(name, _instrument(ctx, name, agent))
+        graph.add_conditional_edges(name, _next, {t: END if t == "end" else t for t in targets})
+    # A resumed task starts at whichever agent was due next.
+    graph.add_conditional_edges(START, _next, {name: name for name in ROUTES} | {"end": END})
+    return graph.compile()
+
+
+def _next(state: RunState) -> str:
+    return state["next"]
+
+
+def _instrument(ctx: RunContext, name: str, agent):
+    """Adds user controls before each agent, events around it, and a checkpoint after it."""
+
+    async def node(state: RunState) -> dict:
+        await ctx.checkpoint()
+        execution_id, started = uuid.uuid4().hex, time.monotonic()
+        tokens_in, tokens_out = ctx.llm.input_tokens, ctx.llm.output_tokens
+        await ctx.emit("agent.started", {"executionId": execution_id}, agent=name)
+
+        async def done(status: str, summary: str) -> None:
+            await ctx.emit(
+                "agent.completed",
+                {
+                    "executionId": execution_id, "status": status, "summary": summary,
+                    "durationMs": round((time.monotonic() - started) * 1000),
+                    "inputTokens": ctx.llm.input_tokens - tokens_in, "outputTokens": ctx.llm.output_tokens - tokens_out,
+                },
+                agent=name, message=summary,
+            )
+
+        try:
+            update, summary = await agent(ctx, state)
+        except Exception as error:
+            await done("failed", type(error).__name__)
+            raise
+        await done("succeeded", summary)
+        update |= {
+            "input_tokens": ctx.llm.input_tokens, "output_tokens": ctx.llm.output_tokens, "active_seconds": ctx.active_seconds,
+        }
+        await ctx.store.save_state(ctx.task_id, {**state, **update})
+        return update
+
+    return node

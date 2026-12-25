@@ -6,8 +6,8 @@ The repository was empty when this architecture was adopted, so nothing was migr
 |---|---|---|
 | 1 | Next.js foundation, MongoDB models and indexes, authentication, user API | Done |
 | 2 | Task, workflow, approval, analytics APIs; signed agent callbacks | Done |
-| 3 | Python agent engine: queue, LangGraph agents, Playwright, signed events | In progress |
-| 4 | Dashboard UI and live updates | Not started |
+| 3 | Python agent engine: queue, LangGraph agents, Playwright, signed events | Done |
+| 4 | Dashboard UI and live updates | In progress |
 | 5 | End-to-end verification, Docker, deployment docs | Not started |
 
 ## Phase 1
@@ -26,3 +26,13 @@ The repository was empty when this architecture was adopted, so nothing was migr
 - Approvals: one atomic decision, reopened if the engine did not receive it.
 - Workflows with `{{variables}}`; analytics aggregated per user and timezone.
 - Tests: 26 passing.
+
+## Phase 3
+
+- Redis Streams queue: one run per task id, heartbeat, takeover after a worker dies, at most 3 attempts, checkpoint after every agent.
+- LangGraph agents: planner, navigator, safety, executor, extractor, verifier, recovery, reporter.
+- One Chromium process and one egress proxy per task. The proxy blocks private addresses on every connection, redirects included.
+- Fixed safety rules decide what needs approval; passwords, card data and files are never filled in.
+- Events are delivered to the web app signed, in order, with retries.
+- Tests: 55 unit tests and 12 full runs with real Chromium and a scripted model. **No run with a live LLM yet: no API key was available.**
+- Known: one early run of the browser suite hung and could not be reproduced. All browser calls now have time limits, and a test covers a frozen page.

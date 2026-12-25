@@ -1,0 +1,24 @@
+# Local development: MongoDB, Redis and the agent engine. Run the web app itself with `npm run dev`.
+services:
+  mongo:
+    image: mongo:8
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: [mongo:/data/db]
+  redis:
+    image: redis:8-alpine
+    command: redis-server --appendonly yes
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: [redis:/data]
+  agent:
+    build: ./python-agent
+    init: true
+    env_file: ./python-agent/.env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      WEB_APP_URL: http://host.docker.internal:3000
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on: [redis]
+volumes:
+  mongo:
+  redis:

@@ -1,0 +1,213 @@
+import json
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.browser.policy import NetworkPolicy, is_public
+from app.errors import PolicyViolation
+from app.main import create_app
+from app.services.dispatcher import CALLBACK_PATH, Dispatcher
+from app.services.runner import Runner
+from app.services.store import QUEUE, UNDELIVERED
+from app.services.worker import MAX_ATTEMPTS, Worker
+from app.signing import signature_headers, verify_signature
+from app.tools.risk import assess
+from tests.conftest import SECRET, TASK_ID
+
+
+# ── signing ──────────────────────────────────────────────────────────────────
+def test_signature_matches_the_web_apps_format(monkeypatch):
+    # Expected value computed with Node's crypto over "1700000000.POST./v1/tasks.{\"a\":1}"
+    monkeypatch.setattr("time.time", lambda: 1_700_000_000)
+    headers = signature_headers(SECRET, "post", "/v1/tasks", b'{"a":1}')
+    assert headers["x-webpilot-signature"] == "07340f4a33f79c7248582f4826bd36b1e2f832632dcd6be2c310de057999bfb9"
+    assert verify_signature(SECRET, headers, "POST", "/v1/tasks", b'{"a":1}')
+    assert not verify_signature(SECRET, headers, "POST", "/v1/other", b'{"a":1}')
+    monkeypatch.setattr("time.time", lambda: 1_700_000_301)
+    assert not verify_signature(SECRET, headers, "POST", "/v1/tasks", b'{"a":1}')
+
+
+# ── network policy ───────────────────────────────────────────────────────────
+@pytest.mark.parametrize("address", [
+    "127.0.0.1", "10.1.2.3", "169.254.169.254", "192.168.0.1", "100.64.0.1", "0.0.0.0", "224.0.0.1",
+    "::1", "fd00::1", "fe80::1%eth0", "::ffff:10.0.0.1", "64:ff9b::a00:1", "2002:a00:1::",
+])
+def test_private_addresses_are_not_public(address):
+    assert not is_public(address)
+
+
+def test_public_addresses_are_public():
+    assert is_public("93.184.215.14") and is_public("2606:4700:4700::1111")
+
+
+@pytest.mark.parametrize("url", [
+    "file:///etc/passwd", "javascript:alert(1)", "https://u:p@shop.example", "https://evilshop.example",
+    "https://shop.example.evil.test", "https://bad.shop.example", "http://[oops",
+])
+def test_pages_outside_the_policy(url):
+    with pytest.raises(PolicyViolation):
+        NetworkPolicy(["shop.example"], ["bad.shop.example"]).check_page(url)
+
+
+def test_subdomains_of_allowed_sites():
+    NetworkPolicy(["shop.example"], []).check_page("https://www.Shop.example./x")
+
+
+async def test_proxy_rules_reject_private_names_and_odd_ports():
+    policy = NetworkPolicy([], ["ads.example"])
+    for host, port in [("localhost", 80), ("127.0.0.1", 443), ("[::1]", 80), ("1.1.1.1", 22), ("x.ads.example", 443), ("0x7f.1", 80)]:
+        with pytest.raises((PolicyViolation, ConnectionError)):
+            await policy.resolve(host, port)
+
+
+# ── action risk ──────────────────────────────────────────────────────────────
+def element(**kw):
+    return {"sensitive": False, "submits": False, "form": None, "label": "", "role": "button", **kw}
+
+
+def act(action="click", **kw):
+    return {"action": action, "submit": False, "consequential": False, **kw}
+
+
+@pytest.mark.parametrize("label", [
+    "Place order", "Buy now", "Pay €20", "Yes, delete it", "Send", "Subscribe", "Confirm booking", "Sign up", "Post",
+    "Checkout", "Accept and continue", "Start free trial", "Cancel subscription",
+])
+def test_commitments_need_approval(label):
+    assert assess(act(), element(label=label), "consequential").level == "approval"
+
+
+@pytest.mark.parametrize("label", [
+    "Order history", "Next page", "Accept all cookies", "Post archive", "How to order a passport", "Shopping", "Payments explained",
+    "Sender details", "Details", "Close", "Cancel",
+])
+def test_ordinary_controls_do_not(label):
+    assert assess(act(), element(label=label), "consequential").level == "safe"
+
+
+def test_forms_and_secrets():
+    assert assess(act("type"), element(sensitive=True), "consequential").level == "blocked"
+    assert assess(act("press_enter"), element(form="data"), "consequential").level == "approval"
+    assert assess(act("type", submit=True), element(form="search"), "consequential").level == "safe"
+    assert assess(act(), element(submits=True, form="data", label="Continue"), "consequential").level == "approval"
+    assert assess(act(consequential=True), element(label="Next"), "consequential").level == "approval"
+    assert assess(act(), element(label="Next"), "every_action").level == "approval"
+    assert assess(act("scroll_down"), None, "every_action").level == "safe"
+
+
+# ── HTTP API ─────────────────────────────────────────────────────────────────
+@pytest.fixture
+def api(settings, store):
+    with TestClient(create_app(settings, store)) as client:
+        def call(method, path, body=None, secret=SECRET):
+            raw = json.dumps(body).encode() if body is not None else b""
+            headers = signature_headers(secret, method, path, raw) | {"content-type": "application/json"}
+            return client.request(method, path, content=raw, headers=headers)
+
+        call.client = client
+        yield call
+
+
+def test_api_lifecycle(api, spec):
+    base = f"/v1/tasks/{TASK_ID}"
+    body = spec().model_dump()
+    assert api.client.get("/health").json() == {"status": "ok"}
+    assert api("POST", "/v1/tasks", body, secret="w" * 40).status_code == 401
+    assert api.client.post("/v1/tasks", json=body).status_code == 401
+    assert api("GET", base).status_code == 404
+
+    first, second = api("POST", "/v1/tasks", body), api("POST", "/v1/tasks", body)
+    assert (first.status_code, first.json()["created"], second.json()["created"]) == (202, True, False)
+    assert api("GET", f"{base}/result").status_code == 404
+
+    held = api("POST", f"{base}/approvals", {"description": "Check with me first"})
+    path = f"{base}/approvals/{held.json()['approvalId']}"
+    assert api("POST", path, {"decision": "approved"}).status_code == 200
+    assert api("POST", path, {"decision": "approved"}).status_code == 200
+    assert api("POST", path, {"decision": "rejected"}).status_code == 409
+    assert api("POST", f"{base}/approvals/nope", {"decision": "approved"}).status_code == 404
+
+    assert api("POST", f"{base}/pause").status_code == 202
+    assert api("GET", base).json()["pauseRequested"] is True
+    assert api("POST", f"{base}/cancel").status_code == 202
+    assert api("GET", base).json()["status"] == "cancelled"
+    assert api("POST", f"{base}/resume").status_code == 409
+    assert [e["payload"].get("status") for e in api("GET", f"{base}/events").json()["events"]] == ["cancelled"]
+
+
+# ── queue ────────────────────────────────────────────────────────────────────
+class RecordingRunner:
+    def __init__(self, store, fail=False):
+        self.store, self.fail, self.runs = store, fail, 0
+
+    async def run(self, spec):
+        self.runs += 1
+        if self.fail:
+            raise ConnectionError("worker died")
+        await self.store.set_status(spec.taskId, "completed", "Finished")
+
+
+async def test_abandoned_job_is_reclaimed_then_given_up(store, spec):
+    await store.ensure_group()
+    await store.enqueue(spec())
+    runner = RecordingRunner(store, fail=True)
+    worker = Worker(store, runner, 1)
+    for attempt in range(MAX_ATTEMPTS):
+        job = await store.next_job(f"c{attempt}", stale_ms=0, block_ms=1)
+        with pytest.raises(ConnectionError):
+            await worker.process(f"c{attempt}", *job)
+    await worker.process("last", *await store.next_job("last", stale_ms=0, block_ms=1))
+    assert runner.runs == MAX_ATTEMPTS
+    assert (await store.meta(TASK_ID))["final"] == "failed"
+    assert await store.next_job("last", stale_ms=0, block_ms=1) is None
+
+
+async def test_duplicate_queue_entry_does_not_run_twice(store, spec):
+    await store.ensure_group()
+    await store.enqueue(spec())
+    await store.redis.xadd(QUEUE, {"task": TASK_ID})
+    runner = RecordingRunner(store)
+    for consumer in "ab":
+        await Worker(store, runner, 1).process(consumer, *await store.next_job(consumer, 60_000, block_ms=1))
+    assert runner.runs == 1
+
+
+# ── callbacks ────────────────────────────────────────────────────────────────
+async def test_dispatcher_retries_in_order_and_drops_poison(store, settings):
+    received, plan = [], [503, 200, 400, 200, 400, 200]
+
+    def web_app(request: httpx.Request) -> httpx.Response:
+        assert verify_signature(SECRET, request.headers, "POST", CALLBACK_PATH, request.content)
+        status = plan.pop(0) if plan else 200
+        if status == 200:
+            received.extend(e["seq"] for e in json.loads(request.content)["events"])
+        return httpx.Response(status, json={"stop": False})
+
+    dispatcher = Dispatcher(store, settings, httpx.AsyncClient(transport=httpx.MockTransport(web_app)))
+    await store.emit(TASK_ID, "screenshot", {"image": "abc"})
+    await dispatcher.flush(TASK_ID)
+    assert received == [] and await store.redis.sismember(UNDELIVERED, TASK_ID)
+    await dispatcher.flush(TASK_ID)
+    assert received == [1]
+    assert "abc" not in (await store.redis.lrange(store.key(TASK_ID, "events"), 0, -1))[0]
+
+    for _ in range(3):  # 400 for the batch, then: first alone ok, batch of two 400, first alone ok, last ok
+        await store.emit(TASK_ID, "action", {})
+    await dispatcher.flush(TASK_ID)
+    assert received == [1, 2, 3, 4]
+    assert not await store.redis.sismember(UNDELIVERED, TASK_ID)
+
+
+async def test_web_app_can_stop_a_task(store, settings):
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"stop": True})))
+    await store.emit(TASK_ID, "action", {})
+    await Dispatcher(store, settings, client).flush(TASK_ID)
+    assert (await store.meta(TASK_ID))["cancel"] == "1"
+
+
+async def test_missing_api_key_fails_clearly(store, settings, spec):
+    await store.enqueue(spec())
+    await Runner(store, settings).run(spec())
+    last = (await store.events(TASK_ID))[-1]
+    assert last["payload"]["error"]["code"] == "LLM_NOT_CONFIGURED"
