@@ -24,6 +24,7 @@
   --input: #a9b8c0;
   --ring: #1f5fa8;
   --chart-blue: #257de0;
+  --chart-red: #c23a30;
   --good: #1b7a43;
   --warning: #8f5a00;
   --grid: #d5dee2;
@@ -48,6 +49,7 @@
   --input: #3f5666;
   --ring: #6fb0f5;
   --chart-blue: #4a90e2;
+  --chart-red: #d9574d;
   --good: #62c98c;
   --warning: #e9b14c;
   --grid: #1a2a37;
@@ -93,4 +95,19 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Markdown reports */
+@layer components {
+  .report > * + * { margin-top: 0.9em; }
+  .report :is(h1, h2, h3) { font-weight: 700; margin-top: 1.4em; }
+  .report :is(h1, h2) { font-size: 1.15rem; }
+  .report ul { list-style: disc; padding-left: 1.3em; }
+  .report ol { list-style: decimal; padding-left: 1.5em; }
+  .report li + li { margin-top: 0.3em; }
+  .report code { font-family: var(--font-mono); font-size: 0.9em; }
+  .report pre { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem; }
+  .report blockquote { border-left: 2px solid var(--input); padding-left: 0.9em; }
+  .report table { display: block; overflow-x: auto; border-collapse: collapse; }
+  .report :is(th, td) { border: 1px solid var(--border); padding: 0.35em 0.7em; text-align: left; }
 }

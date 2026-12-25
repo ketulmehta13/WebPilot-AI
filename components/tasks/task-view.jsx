@@ -1,0 +1,122 @@
+"use client";
+
+import { Ban, Pause, Play, RotateCw, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+import { RouteLine } from "@/components/agents/route-line";
+import { BrowserViewport } from "@/components/browser/viewport";
+import { LoadError, Rows } from "@/components/shared/states";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { useTask } from "@/hooks/use-task";
+import { api } from "@/lib/api";
+import { isTerminal } from "@/lib/constants";
+import { dateTime } from "@/lib/format";
+import { ApprovalCard } from "./approval-card";
+import { EventLog } from "./event-log";
+import { ResultView } from "./result-view";
+import { TaskStatus } from "./status";
+
+export function TaskView({ id }) {
+  const { detail, events, error, refresh } = useTask(id);
+  if (!detail) return error ? <LoadError error={error} onRetry={refresh} /> : <Rows />;
+  const { task, executions, approvals, session, result } = detail;
+  const finished = isTerminal(task.status);
+  const waiting = approvals.find((a) => a.status === "pending");
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1 basis-80">
+          <h1 className="text-2xl font-bold break-words">{task.title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Created {dateTime(task.createdAt)}</p>
+        </div>
+        <Controls task={task} refresh={refresh} />
+      </header>
+
+      {error && <LoadError error={error} onRetry={refresh} />}
+      {task.dispatchError && task.status === "pending" && (
+        <p role="alert" className="rounded-md border border-warning bg-card p-4 text-sm">
+          The task is saved but has not started. {task.dispatchError} Use “Send again” when the engine is back.
+        </p>
+      )}
+      {waiting && !finished && <ApprovalCard key={waiting.id} approval={waiting} onDecided={refresh} />}
+      {task.error && (
+        <p role="alert" className="rounded-md border border-destructive/50 bg-card p-4 text-sm"><strong className="text-destructive">Failed.</strong> {task.error.message}</p>
+      )}
+      {result && <ResultView result={result} />}
+
+      <section aria-label="Progress" className="rounded-md border bg-card p-4">
+        <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <TaskStatus status={task.status} />
+          <p aria-live="polite" className="min-w-0 flex-1 basis-60 truncate text-sm text-muted-foreground">{!finished && task.currentAction}</p>
+          <span className="text-sm tabular-nums">{task.progress}%</span>
+        </div>
+        <Progress value={task.progress} aria-label="Task progress" className="mb-6 h-1.5" />
+        <RouteLine executions={executions} current={task.currentAgent} />
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+        <div className="space-y-6">
+          <BrowserViewport taskId={task.id} screenshotId={session?.screenshotId} url={session?.url ?? task.currentUrl} title={session?.title} />
+          {task.plan && <PlanPanel plan={task.plan} />}
+        </div>
+        <EventLog events={events} live={!finished} />
+      </div>
+      {task.prompt !== task.title && (
+        <details className="rounded-md border bg-card p-4 text-sm">
+          <summary className="cursor-pointer font-bold">Full task description</summary>
+          <p className="mt-2 max-w-prose whitespace-pre-wrap">{task.prompt}</p>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function PlanPanel({ plan }) {
+  return (
+    <section className="rounded-md border bg-card p-4 text-sm">
+      <h2 className="font-bold">Plan</h2>
+      <ol className="mt-2 list-decimal space-y-1 pl-5">{plan.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+      <h3 className="mt-4 font-bold">Done when</h3>
+      <ul className="mt-2 list-disc space-y-1 pl-5">{plan.successCriteria.map((c) => <li key={c}>{c}</li>)}</ul>
+    </section>
+  );
+}
+
+function Controls({ task, refresh }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+
+  async function act(action, message) {
+    setBusy(true);
+    try {
+      await api(`/tasks/${task.id}/${action}`, { method: "POST" });
+      if (message) toast(message);
+    } catch (error) {
+      toast.error(error.message);
+    }
+    await refresh();
+    setBusy(false);
+  }
+  async function remove() {
+    if (!window.confirm("Delete this task with its log, screenshots and report? This cannot be undone.")) return;
+    try {
+      await api(`/tasks/${task.id}`, { method: "DELETE" });
+      router.replace("/dashboard/history");
+    } catch (error) {
+      toast.error(error.message);
+    }
+  }
+
+  if (isTerminal(task.status)) return <Button variant="outline" onClick={remove}><Trash2 />Delete</Button>;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {task.status === "pending" && task.dispatchError && <Button disabled={busy} onClick={() => act("retry")}><RotateCw />Send again</Button>}
+      {["queued", "running"].includes(task.status) && <Button variant="outline" disabled={busy} onClick={() => act("pause", "Pausing after the current step")}><Pause />Pause</Button>}
+      {task.status === "paused" && <Button disabled={busy} onClick={() => act("resume")}><Play />Resume</Button>}
+      <Button variant="outline" disabled={busy} onClick={() => act("cancel", "Cancelling")}><Ban />Cancel task</Button>
+    </div>
+  );
+}

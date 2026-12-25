@@ -1,0 +1,157 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { toast } from "sonner";
+import { z } from "zod";
+import { Field } from "@/components/shared/field";
+import { LoadError, PageHeader, Rows } from "@/components/shared/states";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useResource } from "@/hooks/use-resource";
+import { api, applyFieldErrors } from "@/lib/api";
+import { APPROVAL_MODES, PROVIDERS } from "@/lib/constants";
+import { changePasswordSchema } from "@/lib/validations/auth";
+import { domainsText } from "@/lib/validations/common";
+
+const APPROVAL_LABELS = { consequential: "Before consequential steps", every_action: "Before every click and form entry" };
+const PROVIDER_LABELS = { default: "Default of the engine", anthropic: "Anthropic Claude", gemini: "Google Gemini", openai: "OpenAI" };
+
+export function SettingsPage() {
+  const { data, error, reload } = useResource("/user");
+  return (
+    <>
+      <PageHeader title="Settings" />
+      {error && <LoadError error={error} onRetry={reload} />}
+      {!data && !error && <Rows />}
+      {data && <div className="max-w-2xl space-y-6"><Preferences user={data} /><Notes /><Password /></div>}
+    </>
+  );
+}
+
+function Panel({ title, description, children }) {
+  return (
+    <section className="rounded-md border bg-card p-5">
+      <h2 className="font-bold">{title}</h2>
+      <p className="mt-1 mb-4 text-sm text-muted-foreground">{description}</p>
+      {children}
+    </section>
+  );
+}
+
+const preferencesSchema = z.object({
+  name: z.string().trim().min(1, "Enter your name").max(80),
+  allowedDomains: domainsText,
+  blockedDomains: domainsText,
+  approvalMode: z.enum(APPROVAL_MODES),
+  provider: z.enum(PROVIDERS),
+  maxSteps: z.coerce.number("Enter a number").int("Enter a whole number").min(5, "At least 5").max(60, "At most 60"),
+});
+const firstError = (e) => (Array.isArray(e) ? e.find(Boolean) : e);
+
+function Choice({ name, control, labels, ...props }) {
+  return (
+    <Controller name={name} control={control} render={({ field }) => (
+      <Select value={field.value} onValueChange={field.onChange}>
+        <SelectTrigger {...props} className="w-full"><SelectValue /></SelectTrigger>
+        <SelectContent>{Object.entries(labels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent>
+      </Select>
+    )} />
+  );
+}
+
+function Preferences({ user }) {
+  const { preferences: p } = user;
+  const form = useForm({
+    resolver: zodResolver(preferencesSchema),
+    defaultValues: { ...p, name: user.name, allowedDomains: p.allowedDomains.join(", "), blockedDomains: p.blockedDomains.join(", ") },
+  });
+  const { register, control, handleSubmit, formState: { errors, isSubmitting } } = form;
+  const submit = handleSubmit(async ({ name, ...preferences }) => {
+    try {
+      await api("/user", { method: "PATCH", body: { name, preferences } });
+      toast.success("Settings saved");
+    } catch (error) {
+      toast.error(error.message);
+    }
+  });
+  return (
+    <Panel title="Profile and task defaults" description="Changes apply to tasks you start from now on.">
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <Field label="Name" error={errors.name}>{(props) => <Input {...props} {...register("name")} autoComplete="name" />}</Field>
+        <Field label="Ask for approval" error={errors.approvalMode} hint="Buying, sending, submitting and deleting always need your approval.">{(props) => <Choice {...props} control={control} name="approvalMode" labels={APPROVAL_LABELS} />}</Field>
+        <Field label="Only allow these sites" error={firstError(errors.allowedDomains)} hint="Separate with commas; subdomains are included. Empty allows every public site.">{(props) => <Textarea {...props} {...register("allowedDomains")} rows={2} />}</Field>
+        <Field label="Never visit these sites" error={firstError(errors.blockedDomains)}>{(props) => <Textarea {...props} {...register("blockedDomains")} rows={2} />}</Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="AI provider" error={errors.provider} hint="The engine needs a key for the provider you choose.">{(props) => <Choice {...props} control={control} name="provider" labels={PROVIDER_LABELS} />}</Field>
+          <Field label="Step limit per task" error={errors.maxSteps}>{(props) => <Input {...props} {...register("maxSteps")} type="number" min={5} max={60} />}</Field>
+        </div>
+        <Button type="submit" disabled={isSubmitting}>Save settings</Button>
+      </form>
+    </Panel>
+  );
+}
+
+function Notes() {
+  const { data, error, reload } = useResource("/user/memories");
+  const [content, setContent] = useState("");
+  const [problem, setProblem] = useState(null);
+  async function add(event) {
+    event.preventDefault();
+    try {
+      await api("/user/memories", { method: "POST", body: { content } });
+      setContent("");
+      setProblem(null);
+      reload();
+    } catch (e) {
+      setProblem(e);
+    }
+  }
+  const remove = (id) => api(`/user/memories/${id}`, { method: "DELETE" }).catch((e) => toast.error(e.message)).then(reload);
+  return (
+    <Panel title="Notes for the agent" description="Facts and preferences the agent sees in every task, such as “Show prices in rupees”. Do not store passwords here.">
+      {error && <LoadError error={error} onRetry={reload} />}
+      {data?.length > 0 && (
+        <ul className="mb-4 divide-y rounded-md border">
+          {data.map((m) => (
+            <li key={m.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
+              <span className="flex-1 break-words">{m.content}</span>
+              <Button size="icon-sm" variant="ghost" aria-label={`Delete note: ${m.content}`} onClick={() => remove(m.id)}><Trash2 /></Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={add} className="space-y-3">
+        <Field label="New note" error={problem}>{(props) => <Input {...props} value={content} maxLength={500} onChange={(e) => setContent(e.target.value)} />}</Field>
+        <Button type="submit" variant="outline">Add note</Button>
+      </form>
+    </Panel>
+  );
+}
+
+function Password() {
+  const form = useForm({ resolver: zodResolver(changePasswordSchema), defaultValues: { currentPassword: "", newPassword: "" } });
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = form;
+  const submit = handleSubmit(async (values) => {
+    try {
+      await api("/user/password", { method: "POST", body: values });
+      reset();
+      toast.success("Password changed. Other devices were signed out.");
+    } catch (error) {
+      if (!applyFieldErrors(error, form)) toast.error(error.message);
+    }
+  });
+  return (
+    <Panel title="Password" description="Changing it signs you out everywhere else.">
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <Field label="Current password" error={errors.currentPassword}>{(props) => <Input {...props} {...register("currentPassword")} type="password" autoComplete="current-password" />}</Field>
+        <Field label="New password" error={errors.newPassword} hint="At least 10 characters.">{(props) => <Input {...props} {...register("newPassword")} type="password" autoComplete="new-password" />}</Field>
+        <Button type="submit" variant="outline" disabled={isSubmitting}>Change password</Button>
+      </form>
+    </Panel>
+  );
+}

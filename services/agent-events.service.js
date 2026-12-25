@@ -92,6 +92,7 @@ async function applyEvent(task, event) {
         { $setOnInsert: { ...scope, action, description, reason, url: event.url ?? null, expiresAt: new Date(expiresAt), createdAt: at } },
         upsert,
       );
+      set.currentAction = description.slice(0, 500);
       break;
     }
     case "approval.resolved":

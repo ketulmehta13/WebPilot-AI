@@ -7,8 +7,8 @@ The repository was empty when this architecture was adopted, so nothing was migr
 | 1 | Next.js foundation, MongoDB models and indexes, authentication, user API | Done |
 | 2 | Task, workflow, approval, analytics APIs; signed agent callbacks | Done |
 | 3 | Python agent engine: queue, LangGraph agents, Playwright, signed events | Done |
-| 4 | Dashboard UI and live updates | In progress |
-| 5 | End-to-end verification, Docker, deployment docs | Not started |
+| 4 | Dashboard UI and live updates | Done |
+| 5 | End-to-end verification, Docker, deployment docs | In progress |
 
 ## Phase 1
 
@@ -36,3 +36,9 @@ The repository was empty when this architecture was adopted, so nothing was migr
 - Events are delivered to the web app signed, in order, with retries.
 - Tests: 55 unit tests and 12 full runs with real Chromium and a scripted model. **No run with a live LLM yet: no API key was available.**
 - Known: one early run of the browser suite hung and could not be reproduced. All browser calls now have time limits, and a test covers a frozen page.
+
+## Phase 4
+
+- Landing page, sign-in, overview, new task, live task view, browsers, history, workflows, analytics, settings.
+- Realtime notices through Ably; without Ably keys the dashboard polls every 2 seconds instead.
+- Driven end to end in a browser: register, run a task, approve a step, read the report, export CSV, cancel, run a workflow, change settings. Light, dark, desktop and mobile checked.

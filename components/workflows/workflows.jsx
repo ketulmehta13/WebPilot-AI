@@ -1,0 +1,99 @@
+"use client";
+
+import { Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Field } from "@/components/shared/field";
+import { Empty, LoadError, PageHeader, Pager, Rows } from "@/components/shared/states";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { useResource } from "@/hooks/use-resource";
+import { api } from "@/lib/api";
+import { dateTime } from "@/lib/format";
+import { submitOnce } from "@/lib/idempotency";
+import { WorkflowForm } from "./workflow-form";
+
+export function Workflows() {
+  const [page, setPage] = useState(1);
+  const { data, error, reload } = useResource(`/workflows?page=${page}`);
+  const [dialog, setDialog] = useState(null); // { type: "edit" | "run", workflow }
+  const close = () => setDialog(null);
+  const create = <Button onClick={() => setDialog({ type: "edit" })}><Plus />New workflow</Button>;
+
+  async function remove(workflow) {
+    if (!window.confirm(`Delete the workflow “${workflow.name}”? Tasks it already ran are kept.`)) return;
+    await api(`/workflows/${workflow.id}`, { method: "DELETE" }).catch((e) => toast.error(e.message));
+    reload();
+  }
+
+  return (
+    <>
+      <PageHeader title="Workflows" action={create}>Save a task you repeat, with blanks to fill in on each run.</PageHeader>
+      {error && <LoadError error={error} onRetry={reload} />}
+      {!data && !error && <Rows />}
+      {data?.items.length === 0 && <Empty title="No workflows yet" action={create}>For example: “Find the current price of {"{{product}}"} on three shops”.</Empty>}
+      {data?.items.length > 0 && (
+        <ul className="divide-y rounded-md border bg-card">
+          {data.items.map((w) => (
+            <li key={w.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1 basis-60">
+                <p className="font-bold break-words">{w.name}</p>
+                <p className="line-clamp-2 text-sm text-muted-foreground">{w.description || w.promptTemplate}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{w.runCount ? `Run ${w.runCount} ${w.runCount === 1 ? "time" : "times"}, last ${dateTime(w.lastRunAt)}` : "Not run yet"}</p>
+              </div>
+              <Button size="sm" onClick={() => setDialog({ type: "run", workflow: w })}><Play />Run</Button>
+              <Button size="icon-sm" variant="ghost" aria-label={`Edit ${w.name}`} onClick={() => setDialog({ type: "edit", workflow: w })}><Pencil /></Button>
+              <Button size="icon-sm" variant="ghost" aria-label={`Delete ${w.name}`} onClick={() => remove(w)}><Trash2 /></Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {data && <Pager page={data.page} pages={data.pages} onPage={setPage} />}
+      <Dialog open={!!dialog} onOpenChange={(open) => !open && close()}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          {dialog?.type === "edit" && (
+            <>
+              <DialogHeader><DialogTitle>{dialog.workflow ? "Edit workflow" : "New workflow"}</DialogTitle><DialogDescription className="sr-only">Workflow details</DialogDescription></DialogHeader>
+              <WorkflowForm workflow={dialog.workflow} onCancel={close} onSaved={() => { close(); reload(); }} />
+            </>
+          )}
+          {dialog?.type === "run" && <RunForm workflow={dialog.workflow} />}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function RunForm({ workflow }) {
+  const router = useRouter();
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState(false);
+
+  async function run(event) {
+    event.preventDefault();
+    const variables = Object.fromEntries(new FormData(event.currentTarget));
+    setBusy(true);
+    try {
+      const task = await submitOnce(JSON.stringify([workflow.id, variables]), (idempotencyKey) =>
+        api(`/workflows/${workflow.id}/run`, { method: "POST", body: { variables }, idempotencyKey }));
+      router.push(`/dashboard/tasks/${task.id}`);
+    } catch (error) {
+      setBusy(false);
+      setErrors(error.fields ?? {});
+      if (!error.fields) toast.error(error.message);
+    }
+  }
+  return (
+    <form onSubmit={run} noValidate className="space-y-4">
+      <DialogHeader><DialogTitle>Run “{workflow.name}”</DialogTitle><DialogDescription>{workflow.promptTemplate}</DialogDescription></DialogHeader>
+      {workflow.variables.map((v) => (
+        <Field key={v.name} label={v.label} error={errors[v.name] && { message: errors[v.name] }}>
+          {(p) => <Input {...p} name={v.name} defaultValue={v.defaultValue} maxLength={500} />}
+        </Field>
+      ))}
+      <div className="flex justify-end"><Button type="submit" disabled={busy}><Play />Start task</Button></div>
+    </form>
+  );
+}
