@@ -8,7 +8,7 @@ import { describeSchedule, nextRun } from "@/lib/schedule";
 import { signatureHeaders } from "@/lib/signing";
 import { Notification, Task, User, Workflow } from "@/models";
 import { tick } from "@/services/schedule.service";
-import { call, settled, signUp } from "./helpers";
+import { call, settled, signUp } from "../helpers";
 
 const ALL = [0, 1, 2, 3, 4, 5, 6];
 const HOUR = 3_600_000;

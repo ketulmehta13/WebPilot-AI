@@ -9,7 +9,7 @@ import { DELETE as signOutOthers, GET as sessions } from "@/app/api/user/session
 import { DELETE as deleteAccount, GET as me } from "@/app/api/user/route";
 import { POST as resend } from "@/app/api/user/verification/route";
 import * as models from "@/models";
-import { call, settled, signUp } from "./helpers";
+import { call, settled, signUp } from "../helpers";
 
 const { AuthToken, Task, TaskResult, User, UserMemory, Workflow } = models;
 const EMAIL = "pilot@example.com";

@@ -7,7 +7,7 @@ import { GET as listMemories, POST as addMemory } from "@/app/api/user/memories/
 import { POST as changePassword } from "@/app/api/user/password/route";
 import { GET as me, PATCH as patchMe } from "@/app/api/user/route";
 import { Session, User } from "@/models";
-import { call, signUp } from "./helpers";
+import { call, signUp } from "../helpers";
 
 const credentials = { email: "pilot@example.com", password: "correct-horse-1" };
 

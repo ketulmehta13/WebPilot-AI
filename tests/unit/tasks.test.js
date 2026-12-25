@@ -12,7 +12,7 @@ import { POST as runWorkflow } from "@/app/api/workflows/[id]/run/route";
 import { POST as createWorkflow } from "@/app/api/workflows/route";
 import { signatureHeaders, verifySignature } from "@/lib/signing";
 import { Task, TaskEvent, UsageRecord } from "@/models";
-import { call, signUp } from "./helpers";
+import { call, signUp } from "../helpers";
 
 const PATH = "/api/webhooks/agent";
 let engine; // stands in for the Python service; the real one is covered by the end-to-end run

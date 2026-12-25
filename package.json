@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
-    "db:indexes": "node --env-file-if-exists=.env.local scripts/sync-indexes.mjs"
+    "db:indexes": "node --env-file-if-exists=.env.local scripts/sync-indexes.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.29",
@@ -37,9 +38,14 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4.3.5",
+    "@testing-library/react": "^16.3.3",
+    "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
+    "jsdom": "^31.3.0",
     "mongodb-memory-server": "^12.1.0",
     "postcss": "^8.5.35",
     "tailwindcss": "^4.3.5",

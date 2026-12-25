@@ -1,0 +1,3 @@
+/* Dates change from day to day. They keep their place but are not compared. */
+time { display: inline-block; width: 10em; height: 1em; overflow: hidden; visibility: hidden; }
+.recharts-cartesian-axis-tick, .recharts-bar-rectangle { visibility: hidden; }
