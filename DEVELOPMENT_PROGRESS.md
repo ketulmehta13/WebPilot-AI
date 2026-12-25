@@ -12,6 +12,7 @@ The repository was empty when this architecture was adopted, so nothing was migr
 | 6 | First live runs with Gemini, new design | Done |
 | 7 | Schedules, email, password reset, approvals that do not block a worker | Done |
 | 8 | Changes between runs, run again, account and data controls, automatic tests | Done |
+| 9 | Ocean Blue design, responsive layout, browser tests | Done |
 
 ## Phase 1
 
@@ -64,7 +65,7 @@ The repository was empty when this architecture was adopted, so nothing was migr
 - Default Gemini model is `gemini-3.5-flash-lite`. `gemini-3.8-flash` was overloaded at Google (503 and 504) on 2026-12-25.
 - Provider errors now say what is wrong: overloaded, usage limit, bad key, unknown model.
 - The agent can no longer finish with an empty table when the plan asks for data.
-- Theme: Indigo Mono colours from 21st.dev, type and shapes like ModelPulse. Signed-in layout: sidebar on the left, theme button and profile menu at the top right. The task form is on its own page. The dot grid moves on the landing page only.
+- First design, replaced in phase 9.
 - Tests: 88 for the engine, 27 for the web app. Text contrast checked in light and dark on the main pages.
 
 ## Phase 7: schedules, email, long approvals
@@ -83,6 +84,13 @@ The repository was empty when this architecture was adopted, so nothing was migr
 - Settings: list and sign out devices, download all data as JSON, delete the account. Deleting also stops running tasks.
 - GitHub Actions runs lint, tests and build for the web app, and the full engine suite.
 - Tests: 57 for the web app, 96 for the engine (unchanged). The new screens were driven in a browser on a scripted model.
+
+## Phase 9: design, responsive layout, browser tests
+
+- Ocean Blue theme in light and dark, from one list of colours in `app/globals.css`.
+- Overview shows what waits, runs and finished. Tasks are started on the New task page only.
+- Full sidebar from 1280 px, icons only from 768 px, a drawer below that. Checked from 360 to 3440 px.
+- Every page checked by browser tests with accessibility checks; these stay on the developer's machine. Problems found are in [docs/qa-findings.md](docs/qa-findings.md), results in [docs/qa-report.md](docs/qa-report.md).
 
 ## Not verified yet
 
