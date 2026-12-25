@@ -104,14 +104,12 @@
 @utility text-section { font-size: 1.0625rem; line-height: 1.5rem; font-weight: 600; }
 @utility link { color: var(--link); font-weight: 500; text-underline-offset: 4px; &:hover { text-decoration: underline; } }
 
-/* Page background: a faint dot grid and a soft glow at the top. The landing page draws moving dots instead. */
+/* Page background: a faint dot grid and a soft glow at the top. */
 .backdrop {
   position: fixed; inset: 0; z-index: -10; pointer-events: none;
   background: radial-gradient(56rem 26rem at 50% -10rem, var(--glow), transparent 70%);
 }
 .backdrop::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--dots) 1px, transparent 1.5px) 0 0 / 24px 24px; }
-.backdrop:has(canvas)::after { content: none; }
-.backdrop canvas { width: 100%; height: 100%; color: var(--primary); }
 
 /* Behind the command composer, the sign-in panel and empty states */
 .hero-glow { background: radial-gradient(60% 50% at 50% 0%, var(--glow) 0%, transparent 70%), var(--background); }
@@ -137,6 +135,17 @@
 
 .card-hover { transition: transform 180ms ease, box-shadow 180ms ease; }
 .card-hover:hover { transform: translateY(-2px); box-shadow: var(--shadow-float); }
+
+/* Landing page cards: lift, with a soft light that follows the pointer (--x and --y come from reveal.jsx) */
+.card-glow { position: relative; isolation: isolate; transition: transform 220ms ease, box-shadow 220ms ease; }
+.card-glow::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity 220ms ease;
+  background: radial-gradient(16rem circle at var(--x, 50%) var(--y, 0%), color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%);
+}
+@media (hover: hover) {
+  .card-glow:hover { transform: translateY(-4px); box-shadow: var(--shadow-float), 0 0 0 1px color-mix(in srgb, var(--primary) 45%, transparent); }
+  .card-glow:hover::before { opacity: 1; }
+}
 
 @keyframes pop-in { from { opacity: 0; transform: scale(0.97) translateY(-4px); } }
 .animate-pop-in { animation: pop-in 160ms ease-out both; transform-origin: top; }

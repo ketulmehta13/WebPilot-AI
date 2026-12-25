@@ -3,12 +3,11 @@
 import { MotionConfig } from "motion/react";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "sonner";
-import { Backdrop } from "@/components/shared/backdrop";
 
 export function Providers({ children }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-      <Backdrop />
+      <div className="backdrop" aria-hidden="true" />
       <MotionConfig reducedMotion="user">{children}</MotionConfig>
       <Toaster position="bottom-right" toastOptions={{ className: "animate-rise-up", style: { background: "var(--popover)", color: "var(--popover-foreground)", border: 0, borderRadius: "0.75rem", boxShadow: "var(--shadow-float)" } }} />
     </ThemeProvider>

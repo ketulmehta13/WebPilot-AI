@@ -126,8 +126,13 @@ Fixed on the way:
 | Live tasks with Gemini | 4 | 0 | results match the real pages; one more stopped at the free usage limit |
 | Engine stopped, sent again, cancelled, refreshed, double click | 5 | 0 | in the running app |
 
+## After phase 10
+
+- Landing page: the background dots no longer blink. Cards rise into place when scrolled to and light up under the pointer; both respect reduced motion. The closing call to action is gone and the footer is new.
+- MongoDB Atlas: connected with a user limited to the `webpilot` database, indexes created, sign-in checked from the local app.
+
 ## Not verified yet
 
 - Sending through a real mail provider such as Gmail.
 - Live runs with Anthropic and OpenAI. Only their request format was checked, against a local stand-in.
-- Ably, MongoDB Atlas, Vercel and a hosted engine. These need accounts.
+- Ably, Vercel and a hosted engine. These need accounts.
