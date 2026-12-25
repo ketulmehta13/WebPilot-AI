@@ -37,6 +37,23 @@ def build_model(settings: Settings, provider: str) -> tuple[BaseChatModel, str, 
     return model, provider, name
 
 
+def explain(error: BaseException, provider: str, name: str) -> str:
+    """What the user can do about it. The provider's own text stays in the log: it can contain account details."""
+    status, cause = None, error
+    while cause is not None and not isinstance(status, int):
+        status = getattr(cause, "status_code", None) or getattr(cause, "code", None)
+        cause = cause.__cause__
+    if status in (500, 502, 503, 504, 529):
+        return f"{name} ({provider}) is overloaded or not responding. Try again later, or set another model in the agent engine."
+    if status == 429:
+        return f"The usage limit for {name} ({provider}) is reached. Wait a while, or check your plan with the provider."
+    if status in (401, 403):
+        return f"{provider} did not accept the API key, or the key has no access to {name}."
+    if status == 404:
+        return f"{provider} has no model named {name} for this API key."
+    return f"The AI provider ({provider}) returned an error."
+
+
 class LLM:
     def __init__(self, model: BaseChatModel, provider: str, name: str):
         self.model, self.provider, self.name = model, provider, name
@@ -52,7 +69,7 @@ class LLM:
                 reply = await runnable.ainvoke(messages)
             except Exception as error:  # each provider has its own exception hierarchy
                 log.error("%s call failed: %s: %s", self.provider, type(error).__name__, error)
-                raise TaskFailed("LLM_ERROR", f"The AI provider ({self.provider}) returned an error.") from error
+                raise TaskFailed("LLM_ERROR", explain(error, self.provider, self.name)) from error
             raw = reply["raw"]
             if usage := getattr(raw, "usage_metadata", None):
                 self.input_tokens += usage["input_tokens"]

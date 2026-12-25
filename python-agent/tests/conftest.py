@@ -143,5 +143,5 @@ def extraction(*rows):
 
 def scripted(*decisions, **overrides) -> ScriptedModel:
     return ScriptedModel(**{
-        "Plan": [PLAN], "Decision": list(decisions), "Verdict": [PASSED], "Report": [{"markdown": "Two bikes found."}], **overrides,
+        "Plan": [PLAN], "Decision": list(decisions), "Extraction": [extraction()], "Verdict": [PASSED], "Report": [{"markdown": "Two bikes found."}], **overrides,
     })

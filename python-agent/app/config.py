@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     anthropic_model: str = "claude-opus-5-6"
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     openai_model: str = "gpt-6.2-sol"
 
     run_worker: bool = True

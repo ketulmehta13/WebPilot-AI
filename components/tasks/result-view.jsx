@@ -10,7 +10,7 @@ import { Verdict } from "./status";
 
 const isUrl = (v) => /^https?:\/\/\S+$/.test(v);
 const External = ({ href, children }) => (
-  <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="break-words text-ring underline underline-offset-2">{children}</a>
+  <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="break-words text-link underline underline-offset-2">{children}</a>
 );
 const markdown = { a: External };
 
@@ -23,7 +23,7 @@ function download(result) {
 export function ResultView({ result }) {
   const { report, columns, rows, sources, verification } = result;
   return (
-    <section aria-label="Report" className="space-y-6 rounded-md border bg-card p-5 sm:p-6">
+    <section aria-label="Report" className="space-y-6 rounded-xl border bg-card shadow-panel p-5 sm:p-6">
       <div className="report max-w-[68ch]">
         <Markdown remarkPlugins={[remarkGfm]} components={markdown} disallowedElements={["img"]}>{report}</Markdown>
       </div>

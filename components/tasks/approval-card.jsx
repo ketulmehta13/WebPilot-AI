@@ -29,7 +29,7 @@ export function ApprovalCard({ approval, onDecided }) {
   }
 
   return (
-    <section aria-label="Approval needed" className="rounded-md border-2 border-warning bg-card p-4">
+    <section aria-label="Approval needed" className="rounded-xl border-2 border-warning bg-card shadow-panel p-4">
       <h2 className="flex items-center gap-2 text-sm font-bold text-warning"><Hand className="size-4" aria-hidden="true" />Approval needed</h2>
       <p className="mt-2 text-lg font-bold break-words">{approval.description}</p>
       <p className="mt-1 text-sm text-muted-foreground">{approval.reason}</p>

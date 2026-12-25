@@ -1,9 +1,9 @@
-import { B612, B612_Mono } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "@/components/shared/providers";
 import "./globals.css";
 
-const sans = B612({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-b612" });
-const mono = B612_Mono({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-b612-mono" });
+const sans = Geist({ subsets: ["latin"], variable: "--font-geist" });
+const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 export const metadata = {
   title: { default: "WebPilot AI", template: "%s | WebPilot AI" },
@@ -13,7 +13,8 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning className={`${sans.variable} ${mono.variable}`}>
-      <body className="min-h-dvh font-sans">
+      {/* Browser extensions such as ColorZilla add attributes to <body> before React loads. */}
+      <body suppressHydrationWarning className="min-h-dvh font-sans">
         <Providers>{children}</Providers>
       </body>
     </html>

@@ -32,7 +32,7 @@ export function EventLog({ events, live }) {
     <div
       ref={box} role="log" aria-label="Task log" tabIndex={0}
       onScroll={(e) => { const b = e.currentTarget; pinned.current = b.scrollHeight - b.scrollTop - b.clientHeight < 40; }}
-      className="max-h-[32rem] overflow-y-auto rounded-md border bg-card"
+      className="max-h-[32rem] overflow-y-auto rounded-xl border bg-card shadow-panel"
     >
       <ol className="divide-y text-sm">
         {visible.map((event) => {

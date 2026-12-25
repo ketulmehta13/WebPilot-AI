@@ -8,6 +8,7 @@ from app.browser.policy import NetworkPolicy, is_public
 from app.errors import PolicyViolation
 from app.main import create_app
 from app.services.dispatcher import CALLBACK_PATH, Dispatcher
+from app.services.llm import explain
 from app.services.runner import Runner
 from app.services.store import QUEUE, UNDELIVERED
 from app.services.worker import MAX_ATTEMPTS, Worker
@@ -256,3 +257,18 @@ async def test_missing_api_key_fails_clearly(store, settings, spec):
     await Runner(store, settings).run(spec())
     last = (await store.events(TASK_ID))[-1]
     assert last["payload"]["error"]["code"] == "LLM_NOT_CONFIGURED"
+
+
+# ── AI providers ─────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(("attribute", "status", "expected"), [
+    ("code", 503, "overloaded"), ("status_code", 529, "overloaded"), ("status_code", 429, "usage limit"),
+    ("status_code", 401, "API key"), ("code", 404, "no model named"), ("code", "invalid_request", "returned an error"),
+])
+def test_provider_errors_are_explained(attribute, status, expected):
+    cause = Exception("secret account detail")
+    setattr(cause, attribute, status)
+    wrapper = RuntimeError("wrapped")
+    wrapper.__cause__ = cause
+    for error in (cause, wrapper):
+        message = explain(error, "gemini", "some-model")
+        assert expected in message and "secret" not in message

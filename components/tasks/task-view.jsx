@@ -37,17 +37,17 @@ export function TaskView({ id }) {
 
       {error && <LoadError error={error} onRetry={refresh} />}
       {task.dispatchError && task.status === "pending" && (
-        <p role="alert" className="rounded-md border border-warning bg-card p-4 text-sm">
+        <p role="alert" className="rounded-xl border border-warning bg-card shadow-panel p-4 text-sm">
           The task is saved but has not started. {task.dispatchError} Use “Send again” when the engine is back.
         </p>
       )}
       {waiting && !finished && <ApprovalCard key={waiting.id} approval={waiting} onDecided={refresh} />}
       {task.error && (
-        <p role="alert" className="rounded-md border border-destructive/50 bg-card p-4 text-sm"><strong className="text-destructive">Failed.</strong> {task.error.message}</p>
+        <p role="alert" className="rounded-xl border border-destructive/50 bg-card shadow-panel p-4 text-sm"><strong className="text-destructive">Failed.</strong> {task.error.message}</p>
       )}
       {result && <ResultView result={result} />}
 
-      <section aria-label="Progress" className="rounded-md border bg-card p-4">
+      <section aria-label="Progress" className="rounded-xl border bg-card shadow-panel p-4">
         <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
           <TaskStatus status={task.status} />
           <p aria-live="polite" className="min-w-0 flex-1 basis-60 truncate text-sm text-muted-foreground">{!finished && task.currentAction}</p>
@@ -65,7 +65,7 @@ export function TaskView({ id }) {
         <EventLog events={events} live={!finished} />
       </div>
       {task.prompt !== task.title && (
-        <details className="rounded-md border bg-card p-4 text-sm">
+        <details className="rounded-xl border bg-card shadow-panel p-4 text-sm">
           <summary className="cursor-pointer font-bold">Full task description</summary>
           <p className="mt-2 max-w-prose whitespace-pre-wrap">{task.prompt}</p>
         </details>
@@ -76,7 +76,7 @@ export function TaskView({ id }) {
 
 function PlanPanel({ plan }) {
   return (
-    <section className="rounded-md border bg-card p-4 text-sm">
+    <section className="rounded-xl border bg-card shadow-panel p-4 text-sm">
       <h2 className="font-bold">Plan</h2>
       <ol className="mt-2 list-decimal space-y-1 pl-5">{plan.steps.map((s) => <li key={s}>{s}</li>)}</ol>
       <h3 className="mt-4 font-bold">Done when</h3>

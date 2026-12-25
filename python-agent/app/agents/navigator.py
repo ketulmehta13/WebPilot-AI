@@ -59,6 +59,9 @@ async def navigator(ctx: RunContext, state: RunState) -> tuple[dict, str]:
     parts.append(page_block(ctx.observation, 12_000))
     decision = await ctx.llm.ask(Decision, SYSTEM, "\n\n".join(parts))
 
+    if decision.action == "finish" and wants_data(state):
+        decision.action, decision.description = "extract", "Collect the data from this page"
+
     update = {"decision": decision.model_dump(), "steps": state["steps"] + 1, "url": ctx.observation.url}
     ctx.progress = max(ctx.progress, min(85, 10 + round(75 * update["steps"] / ctx.spec.policy.maxSteps)))
     if decision.action == "finish":
@@ -66,6 +69,12 @@ async def navigator(ctx: RunContext, state: RunState) -> tuple[dict, str]:
     else:
         update["next"] = "extractor" if decision.action == "extract" else "safety"
     return update, decision.description
+
+
+def wants_data(state: RunState) -> bool:
+    """Smaller models sometimes finish because they can see the answer, which would leave the user's table empty."""
+    extracted = any(h["outcome"].startswith("extracted") for h in state["history"])
+    return bool(state["plan"]["fields"]) and not state["records"] and not extracted
 
 
 def budget_spent(ctx: RunContext, state: RunState) -> str:

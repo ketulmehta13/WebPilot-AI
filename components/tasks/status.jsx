@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 const STATUS = {
   pending: { label: "Not sent yet", icon: CircleDashed, tone: "text-warning" },
   queued: { label: "Queued", icon: CircleDashed, tone: "text-muted-foreground" },
-  running: { label: "Running", icon: Loader2, tone: "text-primary", spin: true },
+  running: { label: "Running", icon: Loader2, tone: "text-link", spin: true },
   paused: { label: "Paused", icon: Pause, tone: "text-muted-foreground" },
   awaiting_approval: { label: "Needs approval", icon: Hand, tone: "text-warning" },
   completed: { label: "Completed", icon: Check, tone: "text-good" },

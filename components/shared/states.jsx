@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function LoadError({ error, onRetry }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-card p-4 text-sm">
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/40 bg-card shadow-panel p-4 text-sm">
       <AlertCircle className="size-4 shrink-0 text-destructive" aria-hidden="true" />
       <p className="flex-1">{error.message}</p>
       {onRetry && <Button size="sm" variant="outline" onClick={onRetry}>Try again</Button>}
@@ -14,7 +14,7 @@ export function LoadError({ error, onRetry }) {
 
 export function Empty({ title, children, action }) {
   return (
-    <div className="rounded-md border border-dashed p-8 text-center">
+    <div className="rounded-xl border border-dashed bg-card/60 p-12 text-center">
       <p className="font-bold">{title}</p>
       <p className="mx-auto mt-1 max-w-prose text-sm text-muted-foreground">{children}</p>
       {action && <div className="mt-4">{action}</div>}
@@ -24,8 +24,8 @@ export function Empty({ title, children, action }) {
 
 export function Rows({ count = 4 }) {
   return (
-    <div className="space-y-2" role="status" aria-label="Loading">
-      {Array.from({ length: count }, (_, i) => <Skeleton key={i} className="h-14 w-full" />)}
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading">
+      {Array.from({ length: count }, (_, i) => <Skeleton key={i} className="h-32 w-full rounded-xl" />)}
     </div>
   );
 }

@@ -23,7 +23,7 @@ const EXAMPLES = [
   { label: "Look up", prompt: "Find the latest stable Python release, its release date and the three biggest changes in it.", startUrl: "https://www.python.org" },
 ];
 
-export function TaskComposer() {
+export function TaskComposer({ autoFocus = true }) {
   const router = useRouter();
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { prompt: "", startUrl: "", allowedDomains: "" } });
   const { register, handleSubmit, setValue, formState: { errors, isSubmitting } } = form;
@@ -39,10 +39,10 @@ export function TaskComposer() {
   });
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-5 rounded-md border bg-card p-5">
+    <form onSubmit={submit} noValidate className="space-y-5 rounded-xl border bg-card shadow-panel p-5">
       <Field label="What should be done?" error={errors.prompt}>
         {(props) => (
-          <Textarea {...props} {...register("prompt")} rows={5} autoFocus placeholder="Describe the result you want, and the site to use if you have one in mind." className="min-h-32 text-base md:text-base" />
+          <Textarea {...props} {...register("prompt")} rows={5} autoFocus={autoFocus} placeholder="Describe the result you want, and the site to use if you have one in mind." className="min-h-32 text-base md:text-base" />
         )}
       </Field>
       <div className="flex flex-wrap items-center gap-2 text-sm">

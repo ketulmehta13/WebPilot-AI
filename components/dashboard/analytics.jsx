@@ -9,10 +9,10 @@ import { useResource } from "@/hooks/use-resource";
 import { compact, duration } from "@/lib/format";
 
 const TASK_SERIES = [
-  { key: "completed", name: "Completed", color: "var(--chart-blue)" },
-  { key: "unfinished", name: "Failed or cancelled", color: "var(--chart-red)" },
+  { key: "completed", name: "Completed", color: "var(--chart-completed)" },
+  { key: "unfinished", name: "Failed or cancelled", color: "var(--chart-unfinished)" },
 ];
-const TOKEN_SERIES = [{ key: "tokens", name: "Tokens", color: "var(--chart-blue)" }];
+const TOKEN_SERIES = [{ key: "tokens", name: "Tokens", color: "var(--chart-completed)" }];
 
 const shortDay = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
@@ -42,7 +42,7 @@ function ChartTip({ active, payload, label }) {
 
 function DailyChart({ title, data, series }) {
   return (
-    <section aria-label={title} className="rounded-md border bg-card p-4">
+    <section aria-label={title} className="rounded-xl border bg-card shadow-panel p-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-bold">{title}</h2>
         {series.length > 1 && (
@@ -98,7 +98,7 @@ export function Analytics() {
       {data && data.totals.tasks === 0 && !data.daily.length && <Empty title="Nothing to show for this period">Numbers appear once you have run a task.</Empty>}
       {data && (data.totals.tasks > 0 || data.daily.length > 0) && (
         <div className="space-y-6">
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-border lg:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border shadow-panel lg:grid-cols-4">
             {[
               ["Tasks", compact(data.totals.tasks)],
               ["Success rate", finished ? `${Math.round((100 * data.totals.completed) / finished)}%` : "–"],
@@ -110,7 +110,7 @@ export function Analytics() {
           </dl>
           <DailyChart title="Finished tasks per day" data={daily} series={TASK_SERIES} />
           <DailyChart title="Tokens per day" data={daily} series={TOKEN_SERIES} />
-          <section className="rounded-md border bg-card p-4">
+          <section className="rounded-xl border bg-card shadow-panel p-4">
             <h2 className="mb-2 font-bold">Work by agent</h2>
             <Table>
               <TableHeader><TableRow><TableHead>Agent</TableHead><TableHead className="text-right">Runs</TableHead><TableHead className="text-right">Tokens</TableHead><TableHead className="text-right">Average time</TableHead></TableRow></TableHeader>

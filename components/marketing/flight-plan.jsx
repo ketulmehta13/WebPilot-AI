@@ -21,10 +21,10 @@ export function FlightPlan() {
         {Array.from({ length: 10 }, (_, i) => <line key={`v${i}`} x1={i * 82} x2={i * 82} y1="0" y2="400" />)}
         {Array.from({ length: 6 }, (_, i) => <line key={`h${i}`} y1={i * 80} y2={i * 80} x1="0" x2="740" />)}
       </g>
-      <g fill="none" stroke="var(--chart-blue)" strokeOpacity="0.35" strokeWidth="1.5">
+      <g fill="none" stroke="var(--link)" strokeOpacity="0.35" strokeWidth="1.5">
         <circle cx="330" cy="270" r="74" strokeDasharray="2 5" /><circle cx="560" cy="190" r="96" /><circle cx="560" cy="190" r="102" />
       </g>
-      <motion.path d={route} fill="none" stroke="var(--primary)" strokeWidth="4" strokeLinejoin="round"
+      <motion.path d={route} fill="none" stroke="var(--link)" strokeWidth="4" strokeLinejoin="round"
         initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.8, ease: "easeInOut" }} />
       {WAYPOINTS.map(({ x, y, code, note, dy }, i) => (
         <motion.g key={code} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 + i * 0.32, duration: 0.3 }}>

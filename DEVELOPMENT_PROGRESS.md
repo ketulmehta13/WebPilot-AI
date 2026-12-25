@@ -9,6 +9,7 @@ The repository was empty when this architecture was adopted, so nothing was migr
 | 3 | Python agent engine: queue, LangGraph agents, Playwright, signed events | Done |
 | 4 | Dashboard UI and live updates | Done |
 | 5 | End-to-end verification, security review, Docker, deployment docs | Done |
+| 6 | First live runs with Gemini, new design | Done |
 
 ## Phase 1
 
@@ -55,7 +56,16 @@ The repository was empty when this architecture was adopted, so nothing was migr
 - Crash recovery checked with a real Redis: engine killed during an approval, task finished on the second attempt.
 - Tests: 81 for the engine (14 of them full runs in Chromium), 27 for the web app. Build and lint clean. The browser walkthrough was repeated on the final build.
 
+## Phase 6: first live runs and new design
+
+- Live runs with Gemini work: "Collect the titles of the 5 top stories" on Hacker News finishes in under a minute with a table and source.
+- Default Gemini model is `gemini-3.5-flash-lite`. `gemini-3.8-flash` was overloaded at Google (503 and 504) on 2026-12-25.
+- Provider errors now say what is wrong: overloaded, usage limit, bad key, unknown model.
+- The agent can no longer finish with an empty table when the plan asks for data.
+- Theme: Indigo Mono from 21st.dev. Signed-in layout with top bar, task search, tabs and cards; the overview starts with the task form. The dot grid moves on the landing page only.
+- Tests: 88 for the engine, 27 for the web app. Text contrast checked in light and dark on the main pages.
+
 ## Not verified yet
 
-- A run with a live AI model. Only the request format for Anthropic, OpenAI and Gemini was checked, against a local stand-in.
+- Live runs with Anthropic and OpenAI. Only their request format was checked, against a local stand-in.
 - Ably, MongoDB Atlas, Vercel and a hosted engine. These need accounts.

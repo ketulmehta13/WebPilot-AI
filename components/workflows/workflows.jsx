@@ -35,17 +35,19 @@ export function Workflows() {
       {!data && !error && <Rows />}
       {data?.items.length === 0 && <Empty title="No workflows yet" action={create}>For example: “Find the current price of {"{{product}}"} on three shops”.</Empty>}
       {data?.items.length > 0 && (
-        <ul className="divide-y rounded-md border bg-card">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {data.items.map((w) => (
-            <li key={w.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1 basis-60">
+            <li key={w.id} className="flex flex-col justify-between gap-5 rounded-xl border bg-card p-5 shadow-panel">
+              <div className="min-w-0">
                 <p className="font-bold break-words">{w.name}</p>
                 <p className="line-clamp-2 text-sm text-muted-foreground">{w.description || w.promptTemplate}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{w.runCount ? `Run ${w.runCount} ${w.runCount === 1 ? "time" : "times"}, last ${dateTime(w.lastRunAt)}` : "Not run yet"}</p>
               </div>
-              <Button size="sm" onClick={() => setDialog({ type: "run", workflow: w })}><Play />Run</Button>
+              <div className="flex items-center gap-1">
+              <Button size="sm" className="mr-auto" onClick={() => setDialog({ type: "run", workflow: w })}><Play />Run</Button>
               <Button size="icon-sm" variant="ghost" aria-label={`Edit ${w.name}`} onClick={() => setDialog({ type: "edit", workflow: w })}><Pencil /></Button>
               <Button size="icon-sm" variant="ghost" aria-label={`Delete ${w.name}`} onClick={() => remove(w)}><Trash2 /></Button>
+              </div>
             </li>
           ))}
         </ul>

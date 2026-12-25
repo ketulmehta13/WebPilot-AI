@@ -10,7 +10,7 @@ export default async function AuthLayout({ children }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-sm flex-col px-4 py-8">
       <Link href="/"><Logo /></Link>
-      <main className="my-auto py-10">{children}</main>
+      <main className="my-auto py-10"><div className="rounded-xl border bg-card p-6 shadow-panel">{children}</div></main>
     </div>
   );
 }

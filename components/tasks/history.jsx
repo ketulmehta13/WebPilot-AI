@@ -11,10 +11,10 @@ import { TaskList } from "./task-list";
 
 const FILTERS = ["completed", "failed", "cancelled"];
 
-export function TaskHistory() {
+export function TaskHistory({ initialSearch }) {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("all");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialSearch);
   const search = useDeferredValue(q.trim());
   const latest = useLiveStore((s) => s.latest);
   const query = new URLSearchParams({ page, ...(status !== "all" && { status }), ...(search && { q: search }) });

@@ -18,7 +18,7 @@ export function SessionGrid() {
       {error && <LoadError error={error} onRetry={reload} />}
       {!data && !error && <Rows />}
       {data?.items.length === 0 && <Empty title="No browser sessions">A session appears here as soon as a task starts.</Empty>}
-      <ul className="grid gap-6 md:grid-cols-2">
+      <ul className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         {data?.items.map((s) => (
           <li key={s.id}>
             <Link href={`/dashboard/tasks/${s.taskId}`} className="block space-y-2">

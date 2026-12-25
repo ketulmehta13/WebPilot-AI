@@ -53,6 +53,13 @@ async def test_browses_extracts_and_reports(store, settings, spec, site):
     ]
 
 
+async def test_finishing_early_still_fills_the_table(store, settings, spec, site):
+    model = scripted(step("finish"), Extraction=[BIKES])
+    await runner(store, settings, model).run(spec(startUrl=f"{site}/bikes"))
+    assert len((await store.result(TASK_ID))["rows"]) == 2
+    assert sum(name == "Extraction" for name, _ in model.prompts) == 1
+
+
 async def test_invented_values_are_flagged_to_the_verifier(store, settings, spec, site):
     model = scripted(step("extract"), step("finish"), Extraction=[extraction({"name": "Gamma", "price": "1 EUR"})])
     await runner(store, settings, model).run(spec(startUrl=f"{site}/bikes"))
