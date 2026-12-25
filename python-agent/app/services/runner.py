@@ -8,7 +8,7 @@ from app.agents.reporter import build_result
 from app.browser.policy import NetworkPolicy
 from app.browser.session import BrowserSession
 from app.config import Settings
-from app.errors import ActionError, TaskCancelled, TaskFailed
+from app.errors import ActionError, TaskCancelled, TaskFailed, TaskParked
 from app.graph.build import build_graph
 from app.graph.context import RunContext
 from app.graph.state import RunState, initial_state
@@ -25,8 +25,8 @@ class Runner:
     def __init__(self, store: Store, settings: Settings, model_factory=build_model):
         self.store, self.settings, self.model_factory = store, settings, model_factory
 
-    async def run(self, spec: TaskSpec) -> None:
-        """Always ends in a terminal status, unless this coroutine itself is cancelled by a worker shutdown."""
+    async def run(self, spec: TaskSpec) -> bool:
+        """Runs to a terminal status, or returns True if the task was parked while paused."""
         task_id = spec.taskId
         work = asyncio.create_task(self._work(spec))
         watch = asyncio.create_task(self._until_cancelled(task_id))
@@ -36,6 +36,8 @@ class Runner:
             if not work.done():
                 raise TaskCancelled
             await work
+        except TaskParked:
+            return True
         except TaskCancelled:
             work.cancel()
             await asyncio.gather(work, return_exceptions=True)
@@ -50,6 +52,7 @@ class Runner:
             for t in (work, watch):
                 t.cancel()
             await asyncio.gather(work, watch, return_exceptions=True)
+        return False
 
     async def _until_cancelled(self, task_id: str) -> None:
         while not (await self.store.meta(task_id)).get("cancel"):

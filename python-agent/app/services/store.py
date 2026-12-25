@@ -70,6 +70,17 @@ class Store:
         await self.redis.xack(QUEUE, GROUP, entry_id)
         await self.redis.xdel(QUEUE, entry_id)
 
+    async def park(self, task_id: str) -> None:
+        """Take a paused task off the queue. If it was resumed in the meantime, put it straight back."""
+        await self.set_flag(task_id, "parked")
+        if "pause" not in await self.meta(task_id):
+            await self.unpark(task_id)
+
+    async def unpark(self, task_id: str) -> None:
+        if await self.redis.hdel(self.key(task_id), "parked"):  # only one caller gets to queue it again
+            await self.redis.hdel(self.key(task_id), "attempts")
+            await self.redis.xadd(QUEUE, {"task": task_id}, maxlen=10_000, approximate=True)
+
     # ── locks ────────────────────────────────────────────────────────────────
     async def lock(self, name: str, token: str, seconds: int) -> bool:
         return bool(await self.redis.set(f"wp:lock:{name}", token, nx=True, ex=seconds))

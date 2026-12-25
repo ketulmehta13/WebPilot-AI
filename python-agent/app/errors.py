@@ -11,6 +11,10 @@ class TaskCancelled(Exception):
     """The user, or the web app, asked for the task to stop."""
 
 
+class TaskParked(Exception):
+    """The task stays paused. Its browser and worker slot are released until the user resumes it."""
+
+
 class ActionError(Exception):
     """A browser action did not work. The agents can react to it."""
 

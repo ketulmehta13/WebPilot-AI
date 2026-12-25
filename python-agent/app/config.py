@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     worker_concurrency: int = Field(default=2, ge=1, le=20)
     task_timeout_seconds: int = Field(default=900, ge=30)
     approval_timeout_seconds: int = Field(default=900, ge=5)
+    pause_hold_seconds: int = Field(default=120, ge=0)
     browser_headless: bool = True
     browser_sandbox: Literal["auto", "true", "false"] = "auto"
 

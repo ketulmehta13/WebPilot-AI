@@ -12,7 +12,7 @@ from pathlib import Path
 from playwright.async_api import Browser, Error, Page, Playwright, Route, TimeoutError, async_playwright
 
 from app.browser.policy import NetworkPolicy
-from app.browser.proxy import EgressProxy
+from app.browser.proxy import BLOCKED_HEADER, EgressProxy
 from app.config import Settings
 from app.errors import ActionError, PolicyViolation, TaskFailed
 
@@ -79,6 +79,8 @@ class BrowserSession:
         context.set_default_timeout(ACTION_TIMEOUT)
         context.set_default_navigation_timeout(NAVIGATION_TIMEOUT)
         await context.route("**/*", self._guard)
+        # WebRTC could open connections that do not pass through the proxy.
+        await context.add_init_script("delete window.RTCPeerConnection; delete window.webkitRTCPeerConnection;")
         self.page = await context.new_page()
         context.on("page", self._adopt)  # follow links that open a new tab
 
@@ -129,11 +131,13 @@ class BrowserSession:
     async def goto(self, url: str) -> None:
         self.policy.check_page(url)
         try:
-            await self.page.goto(url, wait_until="domcontentloaded")
+            response = await self.page.goto(url, wait_until="domcontentloaded")
         except TimeoutError as error:
             raise ActionError("The page took too long to load.") from error
         except Error as error:
             raise ActionError(f"The page could not be opened ({_reason(error)}).") from error
+        if response and (reason := response.headers.get(BLOCKED_HEADER)):
+            raise PolicyViolation(f"The page could not be opened: {reason}.")
 
     async def observe(self) -> Observation:
         """Read the current page. Leaves it, and raises, if a redirect led outside the policy."""

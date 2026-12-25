@@ -21,7 +21,8 @@
   // What submitting the surrounding form would do: "search" is harmless, "data" sends the user's input somewhere.
   const formKind = (e) => {
     const form = e.form || e.closest("form");
-    if (!form) return null;
+    if (!form) return e.type === "search" || e.getAttribute("role") === "searchbox" || /^search\b/i.test(label(e)) ? "search" : null;
+    if ((e.getAttribute("formmethod") || "").toLowerCase() === "post") return "data";
     const fields = [...form.elements].filter((f) => f.type !== "hidden");
     const personal = fields.some((f) => f.tagName === "TEXTAREA" && !/search|query|^q$/i.test(f.name) || ["email", "tel", "password", "file"].includes(f.type));
     if (personal) return "data";
@@ -32,7 +33,8 @@
   const sensitive = (e) =>
     e.type === "password" || e.type === "file" ||
     /cc-|one-time-code|password/.test(e.autocomplete || "") ||
-    /card.?(number|num|no)\b|cvv|cvc|ssn|passw|\botp\b/i.test(`${e.name} ${e.id}`);
+    /card.?(number|num|no(?![a-z]))|cc.?num|cvv|cvc|security.?code|\bssn|passw|\bpwd|\bpin\b|(^|[^a-z])otp([^a-z]|$)|one.?time.?(code|pass)/i
+      .test([e.name, e.id, e.placeholder, label(e)].join(" ").replace(/([a-z])([A-Z])/g, "$1 $2"));
 
   const found = [];
   for (const e of document.querySelectorAll(selector)) {
@@ -52,13 +54,14 @@
     const secret = sensitive(e);
     return {
       ref, tag, inView,
-      role: e.getAttribute("role") || (tag === "input" ? e.type : tag),
+      role: clean(e.getAttribute("role") || (tag === "input" ? e.type : tag), 30),
       label: label(e),
       value: secret ? "" : clean(tag === "select" ? e.selectedOptions[0]?.text : ["checkbox", "radio"].includes(e.type) ? (e.checked ? "checked" : "unchecked") : e.value ?? "", 80),
       href: tag === "a" ? e.href.slice(0, 300) : null,
       options: tag === "select" ? [...e.options].slice(0, 30).map((o) => clean(o.text, 60)) : null,
       submits: (tag === "button" && e.type === "submit" && !!e.form) || (tag === "input" && ["submit", "image"].includes(e.type)),
       form: formKind(e),
+      formAction: clean(e.getAttribute("formaction") || (e.form || e.closest("form"))?.getAttribute("action"), 300),
       sensitive: secret,
     };
   });

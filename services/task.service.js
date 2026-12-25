@@ -89,8 +89,10 @@ export async function createTask(user, { prompt, startUrl = null, allowedDomains
     if (existing) return publicTask(existing);
   }
   const max = env().MAX_ACTIVE_TASKS_PER_USER;
+  const tooMany = () =>
+    new AppError(409, "TOO_MANY_ACTIVE", `You already have ${max} active tasks. Wait for one to finish or cancel it.`);
   if ((await Task.countDocuments({ user: user._id, status: { $in: ACTIVE_STATUSES } })) >= max) {
-    throw new AppError(409, "TOO_MANY_ACTIVE", `You already have ${max} active tasks. Wait for one to finish or cancel it.`);
+    throw tooMany();
   }
 
   const prefs = user.preferences;
@@ -114,6 +116,11 @@ export async function createTask(user, { prompt, startUrl = null, allowedDomains
   } catch (error) {
     if (error.code !== 11000 || !idempotencyKey) throw error;
     return publicTask(await Task.findOne({ user: user._id, idempotencyKey }).lean()); // lost a double-submit race
+  }
+  // Simultaneous requests can all pass the first check. Counting again after the insert closes that gap.
+  if ((await Task.countDocuments({ user: user._id, status: { $in: ACTIVE_STATUSES } })) > max) {
+    await Task.deleteOne({ _id: task._id });
+    throw tooMany();
   }
   return publicTask(await dispatch(task.toObject()));
 }

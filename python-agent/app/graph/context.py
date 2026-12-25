@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 from app.browser.session import BrowserSession, Observation
 from app.config import Settings
-from app.errors import TaskCancelled
+from app.errors import TaskCancelled, TaskParked
 from app.schemas import TaskSpec
 from app.services.llm import LLM
 from app.services.store import Store
@@ -48,18 +48,21 @@ class RunContext:
         )
 
     # ── controls ─────────────────────────────────────────────────────────────
-    async def checkpoint(self) -> None:
+    async def checkpoint(self, *, may_pause: bool) -> None:
         """Called between steps: honours pause, cancel and approvals requested through the API."""
         await self._raise_if_cancelled()
         while hold := await self.store.next_hold(self.task_id):
             decision = await self.wait_for_approval(hold["id"], hold["expires"], "continue", hold["description"], hold["reason"])
             if decision != "approved":
                 raise TaskCancelled
-        if (await self.store.meta(self.task_id)).get("pause"):
+        if may_pause and (await self.store.meta(self.task_id)).get("pause"):
             await self.store.set_status(self.task_id, "paused", "Paused")
+            hold_until = time.monotonic() + self.settings.pause_hold_seconds
             async with self._clock_stopped():
                 while (await self.store.meta(self.task_id)).get("pause"):
                     await self._raise_if_cancelled()
+                    if time.monotonic() > hold_until:
+                        raise TaskParked
                     await asyncio.sleep(POLL_SECONDS)
             await self.store.set_status(self.task_id, "running", "Resumed")
 

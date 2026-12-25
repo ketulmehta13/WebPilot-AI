@@ -40,23 +40,26 @@ class Worker:
             return
         beat = asyncio.create_task(self._keep_alive(consumer, entry_id, lock))
         try:
-            await self._attempt(task_id)
+            if await self._attempt(task_id):
+                await self.store.unlock(lock, consumer)  # first, so a resume cannot be mistaken for a duplicate
+                await self.store.park(task_id)
             await self.store.finish_job(entry_id)  # not reached on shutdown, so another worker takes over
         finally:
             beat.cancel()
             await self.store.unlock(lock, consumer)
 
-    async def _attempt(self, task_id: str) -> None:
+    async def _attempt(self, task_id: str) -> bool:
+        """Returns True if the task was parked."""
         spec, meta = await self.store.spec(task_id), await self.store.meta(task_id)
-        if spec is None or "final" in meta:
-            return
+        if spec is None or "final" in meta or "parked" in meta:
+            return False
         attempts = await self.store.redis.hincrby(self.store.key(task_id), "attempts", 1)
         if attempts > MAX_ATTEMPTS:
             message = "The agent engine was interrupted too many times while working on this task."
             await self.store.set_status(task_id, "failed", message, {"code": "INTERRUPTED", "message": message})
-            return
+            return False
         log.info("Running task %s (attempt %d)", task_id, attempts)
-        await self.runner.run(spec)
+        return await self.runner.run(spec)
 
     async def _keep_alive(self, consumer: str, entry_id: str, lock: str) -> None:
         while True:

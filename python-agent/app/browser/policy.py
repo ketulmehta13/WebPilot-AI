@@ -64,4 +64,5 @@ def is_public(address: str) -> bool:
             ip = ip.ipv4_mapped
         elif any(ip in network for network in TRANSLATED):
             return False
-    return ip.is_global and not ip.is_multicast
+    # 168.63.129.16 is Azure's internal platform endpoint, although its range is public.
+    return ip.is_global and not ip.is_multicast and str(ip) != "168.63.129.16"

@@ -19,19 +19,21 @@ from tests.conftest import Site, extraction, scripted, step
 REPORT = "The shop lists **two bikes**. The cheaper one is Alpha at 499 EUR.\n\n- Alpha: 499 EUR\n- Beta: 899 EUR"
 
 
+def navigate(prompt: str) -> dict:
+    """Reacts to the page like a model would, so a task resumed after a restart carries on from where it is."""
+    task = prompt.split("</user_task>")[0]
+    if "'All bikes'" in prompt:
+        return step("click", on="All bikes", description="Open the list of bikes")(prompt)
+    if "No data has been extracted yet" in prompt:
+        return step("extract", description="Copy the names and prices")
+    if "order" in task and "Order placed" not in prompt and "Do not attempt it again" not in prompt:
+        return step("click", on="Place order", description="Place the order")(prompt)
+    return step("finish", description="Finish")
+
+
 def model_factory(settings, provider):
-    order = [step("click", on="Place order", description="Place the order")]
     rows = extraction({"name": "Alpha", "price": "499 EUR"}, {"name": "Beta", "price": "899 EUR"})
-
-    def after_extract(prompt: str) -> dict:
-        return order[0](prompt) if "order" in prompt.split("</user_task>")[0] else step("finish", description="Finish")
-
-    model = scripted(
-        step("click", on="All bikes", description="Open the list of bikes"), step("wait", description="Let the page settle"),
-        step("extract", description="Copy the names and prices"), after_extract, step("finish", description="Finish"),
-        Extraction=[rows], Report=[{"markdown": REPORT}],
-    )
-    return model, "scripted", "scripted"
+    return scripted(navigate, Extraction=[rows], Report=[{"markdown": REPORT}]), "scripted", "scripted"
 
 
 if __name__ == "__main__":

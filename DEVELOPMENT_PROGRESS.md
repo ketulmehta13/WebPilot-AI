@@ -8,7 +8,7 @@ The repository was empty when this architecture was adopted, so nothing was migr
 | 2 | Task, workflow, approval, analytics APIs; signed agent callbacks | Done |
 | 3 | Python agent engine: queue, LangGraph agents, Playwright, signed events | Done |
 | 4 | Dashboard UI and live updates | Done |
-| 5 | End-to-end verification, Docker, deployment docs | In progress |
+| 5 | End-to-end verification, security review, Docker, deployment docs | Done |
 
 ## Phase 1
 
@@ -42,3 +42,20 @@ The repository was empty when this architecture was adopted, so nothing was migr
 - Landing page, sign-in, overview, new task, live task view, browsers, history, workflows, analytics, settings.
 - Realtime notices through Ably; without Ably keys the dashboard polls every 2 seconds instead.
 - Driven end to end in a browser: register, run a task, approve a step, read the report, export CSV, cancel, run a workflow, change settings. Light, dark, desktop and mobile checked.
+
+## Phase 5
+
+- Security review: 2 high, 4 medium and 4 low findings. Fixed, except for the limits listed in the README. The main changes:
+  - Addresses written by the model that could carry data need approval; sites outside the allowlist are refused without asking.
+  - An approval is void if the page or the button changed in the meantime.
+  - Pressing Enter can no longer get around the approval rules; card numbers are recognised by value.
+  - A paused task releases its browser and worker after 2 minutes and continues when resumed.
+  - Body size limit before parsing, a race in the active-task cap, and account lockout by strangers.
+- Docker image built and checked: runs as a normal user, opens public pages, refuses private addresses with a reason.
+- Crash recovery checked with a real Redis: engine killed during an approval, task finished on the second attempt.
+- Tests: 81 for the engine (14 of them full runs in Chromium), 27 for the web app. Build and lint clean. The browser walkthrough was repeated on the final build.
+
+## Not verified yet
+
+- A run with a live AI model. Only the request format for Anthropic, OpenAI and Gemini was checked, against a local stand-in.
+- Ably, MongoDB Atlas, Vercel and a hosted engine. These need accounts.

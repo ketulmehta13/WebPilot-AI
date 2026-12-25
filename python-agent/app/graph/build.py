@@ -52,7 +52,8 @@ def _instrument(ctx: RunContext, name: str, agent):
     """Adds user controls before each agent, events around it, and a checkpoint after it."""
 
     async def node(state: RunState) -> dict:
-        await ctx.checkpoint()
+        # Never pause between choosing a step and carrying it out: a parked task comes back to a freshly loaded page.
+        await ctx.checkpoint(may_pause=name in ("planner", "navigator", "verifier", "reporter"))
         execution_id, started = uuid.uuid4().hex, time.monotonic()
         tokens_in, tokens_out = ctx.llm.input_tokens, ctx.llm.output_tokens
         await ctx.emit("agent.started", {"executionId": execution_id}, agent=name)

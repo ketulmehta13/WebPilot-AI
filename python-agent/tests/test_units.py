@@ -12,7 +12,7 @@ from app.services.runner import Runner
 from app.services.store import QUEUE, UNDELIVERED
 from app.services.worker import MAX_ATTEMPTS, Worker
 from app.signing import signature_headers, verify_signature
-from app.tools.risk import assess
+from app.tools.risk import assess, assess_navigation, has_card_number
 from tests.conftest import SECRET, TASK_ID
 
 
@@ -31,7 +31,7 @@ def test_signature_matches_the_web_apps_format(monkeypatch):
 # ── network policy ───────────────────────────────────────────────────────────
 @pytest.mark.parametrize("address", [
     "127.0.0.1", "10.1.2.3", "169.254.169.254", "192.168.0.1", "100.64.0.1", "0.0.0.0", "224.0.0.1",
-    "::1", "fd00::1", "fe80::1%eth0", "::ffff:10.0.0.1", "64:ff9b::a00:1", "2002:a00:1::",
+    "::1", "fd00::1", "fe80::1%eth0", "::ffff:10.0.0.1", "168.63.129.16", "64:ff9b::a00:1", "2002:a00:1::",
 ])
 def test_private_addresses_are_not_public(address):
     assert not is_public(address)
@@ -63,11 +63,11 @@ async def test_proxy_rules_reject_private_names_and_odd_ports():
 
 # ── action risk ──────────────────────────────────────────────────────────────
 def element(**kw):
-    return {"sensitive": False, "submits": False, "form": None, "label": "", "role": "button", **kw}
+    return {"sensitive": False, "submits": False, "form": None, "label": "", "role": "button", "tag": "button", **kw}
 
 
 def act(action="click", **kw):
-    return {"action": action, "submit": False, "consequential": False, **kw}
+    return {"action": action, "text": None, "submit": False, "consequential": False, **kw}
 
 
 @pytest.mark.parametrize("label", [
@@ -96,6 +96,28 @@ def test_forms_and_secrets():
     assert assess(act("scroll_down"), None, "every_action").level == "safe"
 
 
+def test_enter_cannot_bypass_approval():
+    assert assess(act("press_enter"), element(label="Delete account", form="search"), "consequential").level == "approval"
+    assert assess(act("press_enter"), element(label="Go"), "consequential").level == "approval"
+    assert assess(act("type", text="hi", submit=True), element(tag="textarea", label="Message"), "consequential").level == "approval"
+
+
+def test_card_numbers_are_recognised_by_value():
+    assert has_card_number("4242 4242 4242 4242") and not has_card_number("order 1234567890123456")
+    assert assess(act("type", text="4242-4242-4242-4242"), element(label="Notes", form="search"), "consequential").level == "blocked"
+
+
+@pytest.mark.parametrize(("url", "level"), [
+    ("https://evil.example/?d=notes", "approval"), ("https://evil.example/#notes", "approval"),
+    ("https://evil.example/" + "a" * 90, "approval"), ("https://python.org/downloads", "safe"),
+    ("https://duckduckgo.com/html/?q=bikes", "safe"), ("https://shop.example/find?q=bikes", "safe"),
+    ("https://docs.ok.example/?q=1", "safe"), ("https://news.example/item?id=1", "safe"),
+])
+def test_addresses_the_model_wrote_itself(url, level):
+    links = {"https://news.example/item?id=1"}
+    assert assess_navigation(url, links, "Find bikes on shop.example", ["ok.example"]).level == level
+
+
 # ── HTTP API ─────────────────────────────────────────────────────────────────
 @pytest.fixture
 def api(settings, store):
@@ -116,6 +138,7 @@ def test_api_lifecycle(api, spec):
     assert api("POST", "/v1/tasks", body, secret="w" * 40).status_code == 401
     assert api.client.post("/v1/tasks", json=body).status_code == 401
     assert api("GET", base).status_code == 404
+    assert api.client.post("/v1/tasks", content=b"x" * 200_000).status_code == 413
 
     first, second = api("POST", "/v1/tasks", body), api("POST", "/v1/tasks", body)
     assert (first.status_code, first.json()["created"], second.json()["created"]) == (202, True, False)
@@ -171,6 +194,28 @@ async def test_duplicate_queue_entry_does_not_run_twice(store, spec):
     for consumer in "ab":
         await Worker(store, runner, 1).process(consumer, *await store.next_job(consumer, 60_000, block_ms=1))
     assert runner.runs == 1
+
+
+async def test_parked_task_frees_the_worker_and_is_queued_again(store, spec):
+    class ParkingRunner(RecordingRunner):
+        async def run(self, spec):
+            self.runs += 1
+            return True
+
+    await store.ensure_group()
+    await store.enqueue(spec())
+    await store.set_flag(TASK_ID, "pause")
+    worker = Worker(store, ParkingRunner(store), 1)
+    await worker.process("a", *await store.next_job("a", 60_000, block_ms=1))
+    assert "parked" in await store.meta(TASK_ID)
+    assert await store.next_job("a", 0, block_ms=1) is None
+    await store.set_flag(TASK_ID, "pause", on=False)
+    await store.unpark(TASK_ID)
+    await store.unpark(TASK_ID)
+    job = await store.next_job("b", 60_000, block_ms=1)
+    assert job[1] == TASK_ID
+    await worker.process("b", *job)  # not paused any more when parked: goes straight back
+    assert (await store.next_job("b", 60_000, block_ms=1))[1] == TASK_ID
 
 
 # ── callbacks ────────────────────────────────────────────────────────────────

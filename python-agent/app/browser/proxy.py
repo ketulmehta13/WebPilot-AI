@@ -13,12 +13,14 @@ from app.errors import PolicyViolation
 
 log = logging.getLogger("webpilot.proxy")
 CONNECT_TIMEOUT = 15
+BLOCKED_HEADER = "x-webpilot-blocked"
 
 
 class EgressProxy:
     def __init__(self, policy: NetworkPolicy):
         self.policy = policy
         self.server: asyncio.Server | None = None
+        self._clients: set[asyncio.StreamWriter] = set()
 
     async def start(self) -> str:
         self.server = await asyncio.start_server(self._handle, "127.0.0.1", 0, limit=128 * 1024)
@@ -27,10 +29,12 @@ class EgressProxy:
     async def stop(self) -> None:
         if self.server:
             self.server.close()
-            self.server.close_clients()
+            for client in list(self._clients):  # Server.close_clients() needs Python 3.13
+                client.close()
 
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         upstream = None
+        self._clients.add(writer)
         try:
             head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 30)
             request_line, _, headers = head.partition(b"\r\n")
@@ -56,12 +60,13 @@ class EgressProxy:
             await asyncio.gather(_pipe(reader, upstream), _pipe(upstream_reader, writer))
         except PolicyViolation as error:
             log.info("Blocked connection: %s", error)
-            await _reply(writer, "403 Forbidden")
+            await _reply(writer, "403 Forbidden", str(error))
         except (OSError, TimeoutError):
             await _reply(writer, "502 Bad Gateway")
         except (ValueError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
             await _reply(writer, "400 Bad Request")
         finally:
+            self._clients.discard(writer)
             for w in (upstream, writer):
                 if w:
                     w.close()
@@ -71,9 +76,10 @@ class EgressProxy:
         return await asyncio.wait_for(asyncio.open_connection(address, port), CONNECT_TIMEOUT)
 
 
-async def _reply(writer: asyncio.StreamWriter, status: str) -> None:
+async def _reply(writer: asyncio.StreamWriter, status: str, reason: str = "") -> None:
     try:
-        writer.write(f"HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode())
+        blocked = f"{BLOCKED_HEADER}: {reason}\r\n" if reason else ""
+        writer.write(f"HTTP/1.1 {status}\r\n{blocked}Content-Length: 0\r\nConnection: close\r\n\r\n".encode("latin-1", "replace"))
         await writer.drain()
     except OSError:
         pass

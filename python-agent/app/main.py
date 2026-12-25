@@ -26,6 +26,32 @@ log = logging.getLogger("webpilot")
 MAX_BODY_BYTES = 128 * 1024
 
 
+class BodyLimit:
+    """Reads the body up to the limit before FastAPI parses it, so unsigned callers cannot fill the memory."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        body, more = b"", True
+        while more:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return None
+            body += message.get("body", b"")
+            more = message.get("more_body", False)
+            if len(body) > MAX_BODY_BYTES:
+                return await JSONResponse({"detail": "Request body is too large."}, 413)(scope, receive, send)
+        messages = iter([{"type": "http.request", "body": body, "more_body": False}])
+
+        async def replay():
+            return next(messages, None) or await receive()
+
+        return await self.app(scope, replay, send)
+
+
 def connect_redis(settings: Settings) -> Redis:
     return Redis.from_url(settings.redis_url, decode_responses=True, health_check_interval=30)
 
@@ -52,10 +78,10 @@ def create_app(settings: Settings | None = None, store: Store | None = None, run
 
     app = FastAPI(title="WebPilot agent engine", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
+    app.add_middleware(BodyLimit)
+
     async def signed(request: Request) -> None:
         body = await request.body()
-        if len(body) > MAX_BODY_BYTES:
-            raise HTTPException(413, "Request body is too large.")
         secret = settings.agent_service_secret.get_secret_value()
         if not verify_signature(secret, request.headers, request.method, request.url.path, body):
             raise HTTPException(401, "Invalid signature.")
@@ -104,6 +130,7 @@ def create_app(settings: Settings | None = None, store: Store | None = None, run
     @app.post("/v1/tasks/{task_id}/resume", status_code=202, **protected)
     async def resume(task_id: str = Depends(active)):
         await store.set_flag(task_id, "pause", on=False)
+        await store.unpark(task_id)
         return {"ok": True}
 
     @app.post("/v1/tasks/{task_id}/cancel", status_code=202, **protected)
@@ -111,8 +138,8 @@ def create_app(settings: Settings | None = None, store: Store | None = None, run
         meta = await store.meta(task_id)
         if meta["status"] not in TERMINAL:
             await store.set_flag(task_id, "cancel")
-            if meta["status"] == "queued":  # no worker has it yet, so close it here
-                await store.set_status(task_id, "cancelled", "Cancelled before it started")
+            if meta["status"] == "queued" or "parked" in meta:  # no worker has it, so close it here
+                await store.set_status(task_id, "cancelled", "Cancelled")
         return {"ok": True}
 
     @app.get("/v1/tasks/{task_id}/result", **protected)

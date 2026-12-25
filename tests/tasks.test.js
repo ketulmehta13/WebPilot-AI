@@ -71,6 +71,11 @@ describe("creating tasks", () => {
     expect(await newTask()).toMatchObject({ status: 409, error: { code: "TOO_MANY_ACTIVE" } });
   });
 
+  it("holds the cap under simultaneous requests", async () => {
+    await Promise.all(Array.from({ length: 10 }, () => newTask()));
+    expect(await Task.countDocuments()).toBeLessThanOrEqual(3);
+  });
+
   it("rejects unsafe start URLs", async () => {
     for (const startUrl of ["javascript:alert(1)", "file:///etc/passwd", "https://user:pw@example.com"]) {
       expect((await newTask({ startUrl })).status).toBe(400);

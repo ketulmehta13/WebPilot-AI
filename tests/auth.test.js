@@ -54,14 +54,15 @@ describe("authentication", () => {
     }
   });
 
-  it("limits login attempts per account", async () => {
+  it("limits login attempts without locking the owner out", async () => {
     await signUp();
     let res;
     for (let i = 0; i < 11; i++) {
-      res = await call(login, { method: "POST", body: { ...credentials, password: "nope" }, headers: { "x-real-ip": `10.0.0.${i}` } });
+      res = await call(login, { method: "POST", body: { ...credentials, password: "nope" }, headers: { "x-real-ip": "10.0.0.1" } });
     }
     expect(res.status).toBe(429);
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect((await call(login, { method: "POST", body: credentials, headers: { "x-real-ip": "10.0.0.2" } })).status).toBe(200);
   });
 
   it("changing the password revokes other sessions", async () => {

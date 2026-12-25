@@ -1,1 +1,106 @@
-# WebPilot-AI
+# WebPilot AI
+
+Describe a web task in plain language. AI agents carry it out in a real browser while you watch, ask before doing anything consequential, and hand back a checked report with its sources.
+
+## How it fits together
+
+```text
+Browser ──► Next.js on Vercel ──signed request──► Python agent engine ──► Chromium (one per task)
+   ▲            │        ▲                              │      │
+   │            ▼        └────── signed callbacks ──────┘      ▼
+   └─ Ably ◄─ MongoDB Atlas                                  Redis (queue, task state)
+```
+
+1. The web app validates a task, stores it in MongoDB and sends it to the engine. The task id is the idempotency key.
+2. The engine queues it in Redis and answers immediately. No long-running work happens in a Vercel function.
+3. A worker runs the agents and records events in Redis. They are delivered to `/api/webhooks/agent`, signed, in order and with retries.
+4. The web app stores each event and notifies open pages through Ably. Without Ably keys, pages poll every 2 seconds.
+
+If a worker dies, another one continues from the last checkpoint after about a minute. It does not repeat a step that may already have happened.
+
+| Agent | Job |
+|---|---|
+| Planner | Turns the task into steps and success criteria |
+| Navigator | Reads the page and picks the next step |
+| Safety | Applies fixed rules, and asks you before consequential steps |
+| Executor | Performs the step in Chromium |
+| Extractor | Copies data from the page; values missing from the page text are flagged |
+| Verifier | Judges the result against the evidence |
+| Recovery | Tries another way, makes a new plan, or stops |
+| Reporter | Writes the report |
+
+## Run it locally
+
+You need Node.js 24+, Docker, and an API key for Anthropic, Gemini or OpenAI.
+
+1. Create both configuration files:
+
+   ```bash
+   cp .env.example .env.local
+   cp python-agent/.env.example python-agent/.env
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"   # run twice
+   ```
+
+   - `.env.local`: one value as `AUTH_SECRET`, the other as `AGENT_SERVICE_SECRET`.
+   - `python-agent/.env`: the same `AGENT_SERVICE_SECRET`, and your AI provider key.
+
+2. Start MongoDB, Redis and the engine, then the web app:
+
+   ```bash
+   docker compose up -d --build
+   npm install
+   npm run dev
+   ```
+
+3. Open http://localhost:3000 and create an account.
+
+To run the engine without Docker (Python 3.12+):
+
+```bash
+cd python-agent
+python -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt        # Windows: .venv\Scripts\pip
+.venv/bin/playwright install chromium
+.venv/bin/uvicorn app.main:create_app --factory --port 8000
+```
+
+## Tests
+
+```bash
+npm test                                   # web app, against a real MongoDB process
+npm run lint && npm run build
+cd python-agent && .venv/bin/pytest        # engine, with real Chromium and a scripted model
+```
+
+To try the whole product without an AI key, start `python -m tests.e2e_engine` in place of the engine. It uses a scripted model and a small local shop; see the comment at the top of that file.
+
+## Where things are
+
+| Path | Contents |
+|---|---|
+| `app/` | Pages and route handlers. Handlers only validate and delegate |
+| `services/` | Business logic |
+| `models/` | Mongoose schemas and indexes |
+| `lib/` | Auth, request wrapper, signing, rate limits, validation schemas |
+| `components/`, `hooks/`, `store/` | Interface |
+| `python-agent/app/agents` | One module per agent |
+| `python-agent/app/graph` | LangGraph flow, state, user controls |
+| `python-agent/app/browser` | Chromium session, network policy, egress proxy |
+| `python-agent/app/services` | Queue and state, worker, callbacks, AI providers |
+
+## Security model
+
+- **Accounts:** HTTP-only session cookie, only its HMAC is stored; scrypt passwords; origin check on writes; rate limits in MongoDB. Every query is scoped to the signed-in user.
+- **Between services:** HMAC-SHA256 over timestamp, method, path and body, valid for 5 minutes. AI keys exist only in the engine.
+- **Approvals:** fixed rules, not the model, decide that purchases, form submissions, messages and deletions need approval. So does opening an address the model wrote itself if it could carry data to an unfamiliar site. An approval counts only for the exact button you saw. Passwords, card data and files are never filled in.
+- **Browser:** each task has its own Chromium. All its traffic passes a proxy that refuses private network addresses and blocked sites, including after redirects.
+- **Prompt injection:** page text is fenced as untrusted, and the rules above hold even if the model is fooled. For sensitive work, also set an allowlist of sites.
+
+Limits worth knowing:
+
+- The approval rules match English button labels, plus form submissions and the model's own judgement in any language.
+- A site you allow can still receive what the agent types into its forms or puts in a short address. With an allowlist, a link that redirects elsewhere is refused before its content is read, but the first request has already been sent.
+- A task waiting for approval keeps its browser and worker slot, for up to 15 minutes by default. A paused task gives them up after 2 minutes and reloads its page when resumed.
+- There is no email verification or password reset yet.
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) to deploy, and [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) for status.
