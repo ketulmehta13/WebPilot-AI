@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.29",
+    "@vercel/analytics": "^2.0.1",
     "ably": "^2.30.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
