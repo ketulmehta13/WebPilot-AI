@@ -1,6 +1,6 @@
 import { POST as register } from "@/app/api/auth/register/route";
 
-export const ORIGIN = "http://localhost:3000";
+const ORIGIN = "http://localhost:3000";
 
 export async function call(handler, { method = "GET", path = "/", body, headers = {}, params = {} } = {}) {
   const request = new Request(`${ORIGIN}${path}`, {
