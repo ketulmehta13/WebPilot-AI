@@ -15,6 +15,8 @@ Every problem found while cleaning up and testing, and what was done. "Test" nam
 | Text in green, amber and red was too pale to read on light panels | One colour used for both fills and text | Separate text colours for each tone | `pages`: accessible |
 | Long titles pushed the page wider than the screen | Flex children could not shrink | `min-w-0` where titles sit | `pages`: every size |
 | A tapped field zoomed the page on iPhones | Text in fields was smaller than 16 px | 16 px on small screens | none, read in the code |
+| "The AI provider returned an error" when it was never reached | Connection and DNS problems had no message of their own | The message names the cause (`python-agent/app/services/llm.py`) | engine: unreachable providers |
+| Crash traces in the engine log after a site hung up | Closing a connection twice | Caught in the proxy | engine: connection closed early |
 
 ## Duplicates and conflicts
 

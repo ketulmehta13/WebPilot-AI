@@ -13,6 +13,7 @@ The repository was empty when this architecture was adopted, so nothing was migr
 | 7 | Schedules, email, password reset, approvals that do not block a worker | Done |
 | 8 | Changes between runs, run again, account and data controls, automatic tests | Done |
 | 9 | Ocean Blue design, responsive layout, browser tests | Done |
+| 10 | Repository clean-up and final test | Done |
 
 ## Phase 1
 
@@ -103,6 +104,27 @@ Where a task can be started:
 | Finished task | New task (main), Run again (secondary) |
 | Workflow card | Run (small, secondary) |
 | Top bar, Analytics, Settings, running task | none |
+
+## Phase 10: clean-up and final test (2026-12-25)
+
+Removed, each with proof that nothing uses it: the old `vitest.config.mjs`, 16 exports, one constant, four colour variables without a matching class, the packages `postcss` and `langchain`. The compiled styles are otherwise the same, and no page looks different from before.
+
+Fixed on the way:
+
+- "Collect the titles of the 5 top stories" had failed with 0 tokens because the engine got no answer from Google: first the model was overloaded, later the local DNS did not resolve. The message now says when the provider cannot be reached.
+- The engine's proxy no longer logs a crash trace when a site closes its connection early.
+
+| Area | Passed | Failed | Notes |
+|---|---|---|---|
+| Lint and build | 2 | 0 | |
+| Web unit and component tests | 70 | 0 | |
+| Engine tests | 102 | 0 | 21 of them full runs in Chromium |
+| Browser tests, Chromium | 142 | 0 | every page, light and dark, 360 to 3440 px |
+| Key flows, Firefox and WebKit | 36 + 36 | 0 | |
+| Key flows, phone and tablet | 15 | 0 | |
+| Pictures compared with `main` | 44 | 0 | 22 pages, two themes, four widths each |
+| Live tasks with Gemini | 4 | 0 | results match the real pages; one more stopped at the free usage limit |
+| Engine stopped, sent again, cancelled, refreshed, double click | 5 | 0 | in the running app |
 
 ## Not verified yet
 
