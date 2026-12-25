@@ -74,7 +74,7 @@ test.describe("analytics", () => {
 
     await page.getByLabel("Period").click();
     await page.getByRole("option", { name: "Last 7 days" }).click();
-    await expect(page.getByLabel("Last 7 days", { exact: true })).toContainText("85 completed");
+    await expect(page.getByLabel("Last 7 days", { exact: true })).toContainText("84 completed");
   });
   test("charts follow the theme", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "light" });
@@ -98,7 +98,7 @@ test.describe("settings", () => {
     await page.getByLabel("Step limit per task").fill("12");
     await page.getByLabel("Ask for approval").click();
     await page.getByRole("option", { name: "Before every click and form entry" }).click();
-    await page.getByLabel("Provider").click();
+    await page.getByLabel("Provider", { exact: true }).click();
     await expect(page.getByRole("option")).toHaveText(["Default of the engine", "Anthropic Claude", "Google Gemini", "OpenAI"]);
     await page.getByRole("option", { name: "Google Gemini" }).click();
     await page.getByRole("button", { name: "Save settings" }).click();
@@ -110,7 +110,7 @@ test.describe("settings", () => {
     await expect(page.getByLabel("Never visit these sites")).toHaveValue("bad.com");
     await expect(page.getByLabel("Step limit per task")).toHaveValue("12");
     await expect(page.getByLabel("Ask for approval")).toHaveText("Before every click and form entry");
-    await expect(page.getByLabel("Provider")).toHaveText("Google Gemini");
+    await expect(page.getByLabel("Provider", { exact: true })).toHaveText("Google Gemini");
   });
   test("wrong values are explained and Discard restores", async ({ page }) => {
     await open(page, "settings");

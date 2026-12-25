@@ -61,6 +61,7 @@ test("sign in: empty, wrong and right", async ({ page }) => {
   await fill(page, { Email: email, Password: PASSWORD });
   await submit.click();
   await expect(page).toHaveURL("/dashboard");
+  await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
   await page.goto("/login");
   await expect(page).toHaveURL("/dashboard");
 });
@@ -77,6 +78,7 @@ test("the password can be shown", async ({ page }) => {
 test("forgot password confirms without saying whether the account exists", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page.getByRole("heading", { name: "Reset password" })).toBeVisible();
   await page.getByLabel("Email").fill("nobody-here@example.com");
   await page.getByRole("button", { name: "Send link" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();

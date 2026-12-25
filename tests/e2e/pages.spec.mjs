@@ -85,15 +85,18 @@ for (const [name, { seed = "full", allowed = [], actions }] of Object.entries(PA
   });
 }
 
-test("loading and error states", async ({ page }) => {
-  let broken = false;
-  await page.route("**/api/tasks?*", (route) => (broken ? route.fulfill({ status: 200, json: { data: { items: [], page: 1, pages: 1, total: 0 } } }) : new Promise((done) => setTimeout(done, 800)).then(() => route.abort())));
-  await page.goto("/dashboard/history");
-  await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
-  await expect(page.getByRole("alert").filter({ hasText: /./ }).first()).toBeVisible();
-  broken = true;
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText("No tasks yet")).toBeVisible();
+test.describe("a failing request", () => {
+  test.use({ allowed: ["Failed to load resource", "due to access control checks"] });
+  test("loading and error states", async ({ page }) => {
+    let broken = false;
+    await page.route("**/api/tasks?*", (route) => (broken ? route.fulfill({ status: 200, json: { data: { items: [], page: 1, pages: 1, total: 0 } } }) : new Promise((done) => setTimeout(done, 800)).then(() => route.abort())));
+    await page.goto("/dashboard/history");
+    await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: /./ }).first()).toBeVisible();
+    broken = true;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByText("No tasks yet")).toBeVisible();
+  });
 });
 
 test("the keyboard reaches everything and focus is visible", async ({ page, browserName }) => {
