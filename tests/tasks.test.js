@@ -6,6 +6,7 @@ import { POST as action } from "@/app/api/tasks/[id]/[action]/route";
 import { GET as listEvents } from "@/app/api/tasks/[id]/events/route";
 import { GET as detail, DELETE as remove } from "@/app/api/tasks/[id]/route";
 import { GET as screenshot } from "@/app/api/tasks/[id]/screenshots/[screenshotId]/route";
+import { POST as rerun } from "@/app/api/tasks/[id]/rerun/route";
 import { GET as list, POST as create } from "@/app/api/tasks/route";
 import { POST as runWorkflow } from "@/app/api/workflows/[id]/run/route";
 import { POST as createWorkflow } from "@/app/api/workflows/route";
@@ -173,6 +174,32 @@ describe("engine callbacks", () => {
     engine.mockRejectedValue(new Error("down"));
     expect((await call(action, { method: "POST", params: { id: data.id, action: "cancel" } })).status).toBe(502);
     expect((await Task.findById(data.id)).status).toBe("queued");
+  });
+});
+
+describe("running a task again", () => {
+  const finish = (id, rows) => deliver(id, [
+    ev("status", { status: "running" }),
+    ev("result", { ...resultEvent().payload, rows }),
+    ev("status", { status: "completed" }),
+  ]);
+
+  it("copies the task and reports what changed since the last run", async () => {
+    const { data: first } = await newTask({ startUrl: "https://lib.example", allowedDomains: ["lib.example"] });
+    await finish(first.id, [["Mon", "9-5"], ["Tue", "9-5"]]);
+    expect((await call(detail, { params: { id: first.id } })).data.changes).toBeNull();
+
+    const again = () => call(rerun, { method: "POST", params: { id: first.id }, headers: { "idempotency-key": "again-123" } });
+    const { data: second } = await again();
+    expect((await again()).data.id).toBe(second.id);
+    expect(second).toMatchObject({ prompt: first.prompt, startUrl: "https://lib.example", policy: { allowedDomains: ["lib.example"] }, status: "queued" });
+    await finish(second.id, [["Mon", "10-5"], ["Tue", "9-5"], ["Wed", "9-1"]]);
+    const { changes } = (await call(detail, { params: { id: second.id } })).data;
+    expect(changes).toMatchObject({
+      taskId: first.id, added: [["Wed", "9-1"]], removed: [], changed: [{ name: "Mon", cells: [{ column: "hours", before: "9-5", after: "10-5" }] }],
+    });
+    await signUp("intruder@example.com");
+    expect((await call(rerun, { method: "POST", params: { id: first.id } })).status).toBe(404);
   });
 });
 

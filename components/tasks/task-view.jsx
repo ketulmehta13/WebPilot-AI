@@ -13,7 +13,9 @@ import { useTask } from "@/hooks/use-task";
 import { api } from "@/lib/api";
 import { isTerminal } from "@/lib/constants";
 import { dateTime } from "@/lib/format";
+import { submitOnce } from "@/lib/idempotency";
 import { ApprovalCard } from "./approval-card";
+import { ChangesView } from "./changes-view";
 import { EventLog } from "./event-log";
 import { ResultView } from "./result-view";
 import { TaskStatus } from "./status";
@@ -21,7 +23,7 @@ import { TaskStatus } from "./status";
 export function TaskView({ id }) {
   const { detail, events, error, refresh } = useTask(id);
   if (!detail) return error ? <LoadError error={error} onRetry={refresh} /> : <Rows />;
-  const { task, executions, approvals, session, result } = detail;
+  const { task, executions, approvals, session, result, changes } = detail;
   const finished = isTerminal(task.status);
   const waiting = approvals.find((a) => a.status === "pending");
 
@@ -45,6 +47,7 @@ export function TaskView({ id }) {
       {task.error && (
         <p role="alert" className="rounded-xl border border-destructive/50 bg-card shadow-panel p-4 text-sm"><strong className="text-destructive">Failed.</strong> {task.error.message}</p>
       )}
+      {changes && <ChangesView changes={changes} />}
       {result && <ResultView result={result} />}
 
       <section aria-label="Progress" className="rounded-xl border border-outline bg-card shadow-panel p-4">
@@ -110,7 +113,25 @@ function Controls({ task, refresh }) {
     }
   }
 
-  if (isTerminal(task.status)) return <Button variant="outline" onClick={remove}><Trash2 />Delete</Button>;
+  async function rerun() {
+    setBusy(true);
+    try {
+      const next = await submitOnce(`rerun-${task.id}`, (idempotencyKey) => api(`/tasks/${task.id}/rerun`, { method: "POST", idempotencyKey }));
+      router.push(`/dashboard/tasks/${next.id}`);
+    } catch (error) {
+      toast.error(error.message);
+      setBusy(false);
+    }
+  }
+
+  if (isTerminal(task.status)) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy} onClick={rerun}><RotateCw />Run again</Button>
+        <Button variant="outline" onClick={remove}><Trash2 />Delete</Button>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap gap-2">
       {task.status === "pending" && task.dispatchError && <Button disabled={busy} onClick={() => act("retry")}><RotateCw />Send again</Button>}

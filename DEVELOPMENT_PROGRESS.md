@@ -11,6 +11,7 @@ The repository was empty when this architecture was adopted, so nothing was migr
 | 5 | End-to-end verification, security review, Docker, deployment docs | Done |
 | 6 | First live runs with Gemini, new design | Done |
 | 7 | Schedules, email, password reset, approvals that do not block a worker | Done |
+| 8 | Changes between runs, run again, account and data controls, automatic tests | Done |
 
 ## Phase 1
 
@@ -75,6 +76,13 @@ The repository was empty when this architecture was adopted, so nothing was migr
 - Fixed: when a site dropped a connection, the engine's proxy left the page loading forever. This is probably the hang noted in phase 3.
 - Fixed: `package-lock.json` was incomplete, so `npm ci` failed.
 - Tests: 96 for the engine (19 of them full runs in Chromium), 48 for the web app. The whole flow was also driven in a browser with a real mail server, on a scripted model.
+
+## Phase 8: repeated tasks and account
+
+- "Run again" for finished tasks. Task page and email show what changed since the last successful run of the same task.
+- Settings: list and sign out devices, download all data as JSON, delete the account. Deleting also stops running tasks.
+- GitHub Actions runs lint, tests and build for the web app, and the full engine suite.
+- Tests: 57 for the web app, 96 for the engine (unchanged). The new screens were driven in a browser on a scripted model.
 
 ## Not verified yet
 

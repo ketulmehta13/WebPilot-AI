@@ -1,10 +1,12 @@
 import "server-only";
 import { after } from "next/server";
 import { env } from "@/lib/env";
+import { summarizeChanges } from "@/lib/diff";
 import { isTerminal, TERMINAL_STATUSES } from "@/lib/constants";
 import { AgentExecution, ApprovalRequest, BrowserSession, Screenshot, Task, TaskEvent, TaskResult, UsageRecord } from "@/models";
 import { deliverNotifications, queueNotification } from "./email.service";
 import { notifyTask } from "./realtime.service";
+import { changesSinceLastRun } from "./task.service";
 
 const upsert = { upsert: true };
 
@@ -14,7 +16,7 @@ const upsert = { upsert: true };
  * Returns `stop: true` when the engine should abandon the task.
  */
 export async function applyAgentEvents({ taskId, events }) {
-  const task = await Task.findById(taskId).select("user status lastSeq scheduled title").lean();
+  const task = await Task.findById(taskId).select("user status lastSeq scheduled title prompt startUrl createdAt").lean();
   if (!task || (isTerminal(task.status) && task.lastSeq === 0)) {
     return { stop: true, lastSeq: 0 }; // deleted, or cancelled before the engine accepted it
   }
@@ -29,13 +31,19 @@ export async function applyAgentEvents({ taskId, events }) {
 /** For scheduled tasks: tells the user when an approval is needed and how the task ended. */
 async function queueEmails(task, events) {
   const link = new URL(`/dashboard/tasks/${task._id}`, env().NEXT_PUBLIC_APP_URL).href;
+  let news = "";
+  if (events.some((e) => e.type === "status" && e.payload.status === "completed")) {
+    const result = await TaskResult.findOne({ task: task._id }).lean();
+    const changes = result && (await changesSinceLastRun(task, result));
+    if (changes) news = `Compared with the last run: ${summarizeChanges(changes)}.\n\n`;
+  }
   const mails = events.flatMap(({ seq, type, payload }) => {
     if (type === "approval.requested") {
       const until = new Date(payload.expiresAt).toUTCString();
       return { seq, subject: `Approval needed: ${task.title}`, text: `Your scheduled task “${task.title}” wants to do this and is waiting for your approval until ${until}:\n\n${payload.description}\n\nReview it here: ${link}` };
     }
     if (type !== "status") return [];
-    if (payload.status === "completed") return { seq, subject: `Finished: ${task.title}`, text: `Your scheduled task “${task.title}” is finished.\n\nRead the report: ${link}` };
+    if (payload.status === "completed") return { seq, subject: `Finished: ${task.title}`, text: `Your scheduled task “${task.title}” is finished.\n\n${news}Read the report: ${link}` };
     if (payload.status === "failed") return { seq, subject: `Failed: ${task.title}`, text: `Your scheduled task “${task.title}” did not succeed. ${payload.error?.message ?? ""}\n\nSee what happened: ${link}` };
     return [];
   });

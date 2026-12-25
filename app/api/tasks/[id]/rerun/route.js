@@ -1,0 +1,10 @@
+import { route } from "@/lib/route";
+import { objectId } from "@/lib/validations/common";
+import { idempotencyKey } from "@/lib/validations/task";
+import { rerunTask } from "@/services/task.service";
+
+export const POST = route(
+  ({ user, params, request }) =>
+    rerunTask(user, objectId.parse(params.id), idempotencyKey.parse(request.headers.get("idempotency-key") ?? undefined)),
+  { status: 201, rateLimit: { name: "create-task", limit: 20, windowSeconds: 600 } },
+);

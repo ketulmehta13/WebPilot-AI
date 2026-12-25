@@ -49,15 +49,18 @@ export async function updateUser(userId, { name, preferences = {} }) {
   return User.findByIdAndUpdate(userId, { $set: set }, { returnDocument: "after", runValidators: true }).lean();
 }
 
+export async function checkPassword(userId, password, field) {
+  const user = await User.findById(userId).select("+passwordHash").lean();
+  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+    const message = field === "currentPassword" ? "Current password is incorrect." : "Password is incorrect.";
+    throw new AppError(400, "BAD_CREDENTIALS", message, { fields: { [field]: message } });
+  }
+}
+
 /** Changes the password and signs out every session; the caller creates a fresh one. */
 export async function changePassword(userId, { currentPassword, newPassword }) {
-  const user = await User.findById(userId).select("+passwordHash");
-  if (!(await verifyPassword(currentPassword, user.passwordHash))) {
-    const message = "Current password is incorrect.";
-    throw new AppError(400, "BAD_CREDENTIALS", message, { fields: { currentPassword: message } });
-  }
-  user.passwordHash = await hashPassword(newPassword);
-  await user.save();
+  await checkPassword(userId, currentPassword, "currentPassword");
+  await User.updateOne({ _id: userId }, { passwordHash: await hashPassword(newPassword) });
   await Promise.all([Session.deleteMany({ user: userId }), AuthToken.deleteMany({ user: userId, purpose: "reset" })]);
 }
 

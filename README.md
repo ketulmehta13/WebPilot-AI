@@ -18,6 +18,8 @@ Browser ──► Next.js on Vercel ──signed request──► Python agent e
 
 **Schedules.** A workflow can run by itself on chosen weekdays at a set time. The engine calls `/api/webhooks/scheduler` every 30 seconds; the web app starts what is due, sends tasks again that the engine missed, and delivers waiting emails.
 
+**Repeated tasks.** When the same task ran before, the task page and the email show what is new, changed or gone since the last successful run. This works when both runs return the same columns.
+
 If a worker dies, another one continues from the last checkpoint after about a minute. It does not repeat a step that may already have happened.
 
 | Agent | Job |
@@ -74,6 +76,8 @@ npm run lint && npm run build
 cd python-agent && .venv/bin/pytest        # engine, with real Chromium and a scripted model
 ```
 
+GitHub Actions runs all of this on every push to `main` (`.github/workflows/tests.yml`).
+
 To try the whole product without an AI key, start `python -m tests.e2e_engine` in place of the engine. It uses a scripted model and a small local shop; see the comment at the top of that file.
 
 ## Where things are
@@ -94,6 +98,7 @@ To try the whole product without an AI key, start `python -m tests.e2e_engine` i
 
 - **Accounts:** HTTP-only session cookie, only its HMAC is stored; scrypt passwords; origin check on writes; rate limits in MongoDB. Every query is scoped to the signed-in user.
 - **Email links:** password reset (1 hour) and address confirmation (24 hours) work once; only an HMAC of each is stored. A reset signs out every device. The form does not reveal which addresses have an account.
+- **User data:** users can download their data and delete their account in Settings. Deleting removes everything from MongoDB at once; the engine's working copy in Redis expires within 3 days.
 - **Between services:** HMAC-SHA256 over timestamp, method, path and body, valid for 5 minutes. AI keys exist only in the engine.
 - **Approvals:** fixed rules, not the model, decide that purchases, form submissions, messages and deletions need approval. So does opening an address the model wrote itself if it could carry data to an unfamiliar site. An approval counts only for the exact button you saw. Passwords, card data and files are never filled in.
 - **Browser:** each task has its own Chromium. All its traffic passes a proxy that refuses private network addresses and blocked sites, including after redirects.

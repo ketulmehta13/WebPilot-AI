@@ -1,6 +1,7 @@
 import "server-only";
 import { ACTIVE_STATUSES, isTerminal } from "@/lib/constants";
 import { env } from "@/lib/env";
+import { compareResults } from "@/lib/diff";
 import { AppError, notFound } from "@/lib/errors";
 import {
   AgentExecution, ApprovalRequest, BrowserSession, Screenshot, Task, TaskEvent, TaskResult, UsageRecord, User, UserMemory,
@@ -167,7 +168,25 @@ export async function getTaskDetail(userId, taskId) {
       status: session.status, url: session.currentUrl, title: session.pageTitle, screenshotId: id(session.lastScreenshot),
     },
     result: result && publicResult(result),
+    changes: result && (await changesSinceLastRun(task, result)),
   };
+}
+
+/** What is different from the last successful run of the same task, whether it was scheduled or repeated by hand. */
+export async function changesSinceLastRun(task, result) {
+  if (!result.rows.length) return null;
+  const previous = await Task.findOne({
+    user: task.user, prompt: task.prompt, startUrl: task.startUrl, status: "completed", createdAt: { $lt: task.createdAt },
+  }).sort({ createdAt: -1 }).select("_id finishedAt").lean();
+  const before = previous && (await TaskResult.findOne({ task: previous._id }).select("columns rows").lean());
+  const changes = before && compareResults(before, result);
+  return changes && { ...changes, taskId: id(previous._id), since: previous.finishedAt };
+}
+
+/** Starts the same task again, under the user's current settings. */
+export async function rerunTask(user, taskId, idempotencyKey) {
+  const { prompt, startUrl, title, workflow, policy } = await ownedTask(user._id, taskId);
+  return createTask(user, { prompt, startUrl, title, workflow, allowedDomains: policy.allowedDomains }, idempotencyKey);
 }
 
 const publicResult = (r) => ({

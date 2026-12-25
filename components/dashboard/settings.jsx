@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Trash2 } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useResource } from "@/hooks/use-resource";
 import { api, applyFieldErrors } from "@/lib/api";
 import { APPROVAL_MODES, PROVIDERS } from "@/lib/constants";
+import { dateTime, deviceName } from "@/lib/format";
 import { changePasswordSchema } from "@/lib/validations/auth";
 import { domainsText } from "@/lib/validations/common";
 
@@ -29,7 +30,7 @@ export function SettingsPage() {
       <PageHeader title="Settings" />
       {error && <LoadError error={error} onRetry={reload} />}
       {!data && !error && <Rows />}
-      {data && <div className="max-w-2xl space-y-6"><Preferences user={data} />{data.emailEnabled && <Emails user={data} onChange={reload} />}<Notes /><Password /></div>}
+      {data && <div className="max-w-2xl space-y-6"><Preferences user={data} />{data.emailEnabled && <Emails user={data} onChange={reload} />}<Notes /><Password /><Devices /><Account /></div>}
     </>
   );
 }
@@ -171,6 +172,55 @@ function Password() {
         <Field label="Current password" error={errors.currentPassword}>{(props) => <Input {...props} {...register("currentPassword")} type="password" autoComplete="current-password" />}</Field>
         <Field label="New password" error={errors.newPassword} hint="At least 10 characters.">{(props) => <Input {...props} {...register("newPassword")} type="password" autoComplete="new-password" />}</Field>
         <Button type="submit" variant="outline" disabled={isSubmitting}>Change password</Button>
+      </form>
+    </Panel>
+  );
+}
+
+function Devices() {
+  const { data, error, reload } = useResource("/user/sessions");
+  const signOut = (path) => api(`/user/sessions${path}`, { method: "DELETE" }).catch((e) => toast.error(e.message)).then(reload);
+  return (
+    <Panel title="Signed-in devices" description="Sign out any device you do not recognise, then change your password.">
+      {error && <LoadError error={error} onRetry={reload} />}
+      <ul className="divide-y rounded-xl border bg-background">
+        {data?.map((s) => (
+          <li key={s.id} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 text-sm">
+            <span><span className="font-medium">{deviceName(s.userAgent)}</span><span className="block text-xs text-muted-foreground">Signed in {dateTime(s.signedInAt)}</span></span>
+            {s.current ? <span className="text-xs text-muted-foreground">This device</span> : <Button size="sm" variant="outline" onClick={() => signOut(`/${s.id}`)}>Sign out</Button>}
+          </li>
+        ))}
+      </ul>
+      {data?.length > 2 && <Button className="mt-3" variant="outline" onClick={() => signOut("")}>Sign out all other devices</Button>}
+    </Panel>
+  );
+}
+
+function Account() {
+  const [password, setPassword] = useState("");
+  const [problem, setProblem] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function remove(event) {
+    event.preventDefault();
+    if (!window.confirm("Delete your account with all tasks, reports and workflows? This cannot be undone.")) return;
+    setBusy(true);
+    try {
+      await api("/user", { method: "DELETE", body: { password } });
+      // Full page load, so nothing of the deleted account stays in memory.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign("/");
+    } catch (error) {
+      setProblem(error);
+      setBusy(false);
+    }
+  }
+  return (
+    <Panel title="Your data" description="The download contains your profile, notes, workflows, tasks and reports, without screenshots.">
+      <Button asChild variant="outline"><a href="/api/user/export" download><Download />Download my data</a></Button>
+      <form onSubmit={remove} noValidate className="mt-6 space-y-3 border-t pt-5">
+        <h3 className="font-semibold">Delete account</h3>
+        <Field label="Password" error={problem} hint="Deletes everything and stops running tasks.">{(props) => <Input {...props} value={password} onChange={(e) => setPassword(e.target.value)} type="password" autoComplete="current-password" />}</Field>
+        <Button type="submit" variant="destructive" disabled={busy}>Delete account</Button>
       </form>
     </Panel>
   );
