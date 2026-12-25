@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -13,12 +13,14 @@ import { useResource } from "@/hooks/use-resource";
 import { api } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 import { submitOnce } from "@/lib/idempotency";
+import { describeSchedule } from "@/lib/schedule";
+import { ScheduleForm } from "./schedule-form";
 import { WorkflowForm } from "./workflow-form";
 
 export function Workflows() {
   const [page, setPage] = useState(1);
   const { data, error, reload } = useResource(`/workflows?page=${page}`);
-  const [dialog, setDialog] = useState(null); // { type: "edit" | "run", workflow }
+  const [dialog, setDialog] = useState(null); // { type: "edit" | "run" | "schedule", workflow }
   const close = () => setDialog(null);
   const create = <Button onClick={() => setDialog({ type: "edit" })}><Plus />New workflow</Button>;
 
@@ -42,9 +44,17 @@ export function Workflows() {
                 <p className="font-bold break-words">{w.name}</p>
                 <p className="line-clamp-2 text-sm text-muted-foreground">{w.description || w.promptTemplate}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{w.runCount ? `Run ${w.runCount} ${w.runCount === 1 ? "time" : "times"}, last ${dateTime(w.lastRunAt)}` : "Not run yet"}</p>
+                {w.schedule && (
+                  <p className="mt-3 text-sm">
+                    <CalendarClock className="mr-1.5 inline size-4 text-link" aria-hidden="true" />{describeSchedule(w.schedule)}
+                    <span className="block text-xs text-muted-foreground">Next: {dateTime(w.schedule.nextRunAt)}</span>
+                  </p>
+                )}
+                {w.schedule?.lastError && <p className="mt-1 text-xs text-warning">{w.schedule.lastError}</p>}
               </div>
               <div className="flex items-center gap-1">
               <Button size="sm" className="mr-auto" onClick={() => setDialog({ type: "run", workflow: w })}><Play />Run</Button>
+              <Button size="icon-sm" variant="ghost" aria-label={`Schedule ${w.name}`} onClick={() => setDialog({ type: "schedule", workflow: w })}><CalendarClock /></Button>
               <Button size="icon-sm" variant="ghost" aria-label={`Edit ${w.name}`} onClick={() => setDialog({ type: "edit", workflow: w })}><Pencil /></Button>
               <Button size="icon-sm" variant="ghost" aria-label={`Delete ${w.name}`} onClick={() => remove(w)}><Trash2 /></Button>
               </div>
@@ -61,6 +71,7 @@ export function Workflows() {
               <WorkflowForm workflow={dialog.workflow} onCancel={close} onSaved={() => { close(); reload(); }} />
             </>
           )}
+          {dialog?.type === "schedule" && <ScheduleForm workflow={dialog.workflow} onSaved={() => { close(); reload(); }} />}
           {dialog?.type === "run" && <RunForm workflow={dialog.workflow} />}
         </DialogContent>
       </Dialog>

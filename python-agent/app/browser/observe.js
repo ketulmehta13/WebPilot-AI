@@ -66,7 +66,13 @@
     };
   });
 
+  // Everything filled in so far, in full: a parked approval only counts if this is unchanged.
+  const filled = [...document.querySelectorAll("input:not([type=hidden]),select,textarea,[contenteditable=true]")]
+    .filter((e) => !sensitive(e))
+    .map((e) => [e.name || e.id || "", ["checkbox", "radio"].includes(e.type) ? String(e.checked) : e.value ?? e.innerText]);
+
   return {
+    filled,
     title: clean(document.title, 300),
     text: (document.body?.innerText || "").replace(/\n{3,}/g, "\n\n").slice(0, 60000),
     elements,

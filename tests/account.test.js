@@ -1,0 +1,82 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { POST as forgot } from "@/app/api/auth/forgot-password/route";
+import { POST as login } from "@/app/api/auth/login/route";
+import { POST as reset } from "@/app/api/auth/reset-password/route";
+import { POST as verify } from "@/app/api/auth/verify-email/route";
+import { GET as me } from "@/app/api/user/route";
+import { POST as resend } from "@/app/api/user/verification/route";
+import { AuthToken } from "@/models";
+import { call, settled, signUp } from "./helpers";
+
+const EMAIL = "pilot@example.com";
+const post = (handler, body) => call(handler, { method: "POST", body });
+const tokenIn = (mail) => mail.text.match(/#([\w-]+)/)[1];
+
+beforeEach(async () => {
+  await signUp(EMAIL);
+  await settled();
+});
+
+describe("confirming an email address", () => {
+  it("works once with the link from the registration email", async () => {
+    const [mail] = globalThis.outbox;
+    expect(mail.to).toBe(EMAIL);
+    expect(mail.text).toContain("http://localhost:3000/verify-email#");
+    expect((await call(me)).data.emailVerified).toBe(false);
+    const token = tokenIn(mail);
+    expect(JSON.stringify(await AuthToken.find().lean())).not.toContain(token);
+    expect((await post(verify, { token })).status).toBe(200);
+    expect((await call(me)).data.emailVerified).toBe(true);
+    expect((await post(verify, { token })).error.code).toBe("BAD_LINK");
+  });
+
+  it("only accepts the newest link", async () => {
+    await post(resend);
+    await settled();
+    const [first, second] = globalThis.outbox.map(tokenIn);
+    expect((await post(verify, { token: first })).status).toBe(400);
+    expect((await post(verify, { token: second })).status).toBe(200);
+  });
+});
+
+describe("password reset", () => {
+  const request = async (email = EMAIL) => {
+    globalThis.outbox.length = 0;
+    const response = await post(forgot, { email });
+    await settled();
+    return response;
+  };
+
+  it("answers the same for unknown addresses and sends nothing to them", async () => {
+    const known = await request();
+    expect(globalThis.outbox).toHaveLength(1);
+    const unknown = await request("ghost@example.com");
+    expect(globalThis.outbox).toHaveLength(0);
+    expect([unknown.status, unknown.json]).toEqual([known.status, known.json]);
+  });
+
+  it("sets the password once and signs out every device", async () => {
+    await request();
+    const token = tokenIn(globalThis.outbox[0]);
+    expect((await post(reset, { token, password: "short" })).status).toBe(400);
+    expect((await post(reset, { token, password: "brand-new-pass-2" })).status).toBe(200);
+    expect((await call(me)).status).toBe(401);
+    expect((await post(reset, { token, password: "another-pass-33" })).error.code).toBe("BAD_LINK");
+    expect((await post(login, { email: EMAIL, password: "correct-horse-1" })).status).toBe(401);
+    expect((await post(login, { email: EMAIL, password: "brand-new-pass-2" })).data.emailVerified).toBe(true);
+  });
+
+  it("refuses expired links and links made for something else", async () => {
+    const verifyToken = tokenIn(globalThis.outbox[0]);
+    expect((await post(reset, { token: verifyToken, password: "brand-new-pass-2" })).status).toBe(400);
+    await request();
+    await AuthToken.updateMany({}, { expiresAt: new Date(Date.now() - 1000) });
+    expect((await post(reset, { token: tokenIn(globalThis.outbox[0]), password: "brand-new-pass-2" })).status).toBe(400);
+  });
+
+  it("limits emails per address", async () => {
+    for (let i = 0; i < 3; i++) expect((await request()).status).toBe(200);
+    expect((await request()).status).toBe(429);
+    expect(globalThis.outbox).toHaveLength(0);
+  });
+});

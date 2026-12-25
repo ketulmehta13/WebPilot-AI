@@ -11,6 +11,7 @@ import { LoadError, PageHeader, Rows } from "@/components/shared/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useResource } from "@/hooks/use-resource";
 import { api, applyFieldErrors } from "@/lib/api";
@@ -28,7 +29,7 @@ export function SettingsPage() {
       <PageHeader title="Settings" />
       {error && <LoadError error={error} onRetry={reload} />}
       {!data && !error && <Rows />}
-      {data && <div className="max-w-2xl space-y-6"><Preferences user={data} /><Notes /><Password /></div>}
+      {data && <div className="max-w-2xl space-y-6"><Preferences user={data} />{data.emailEnabled && <Emails user={data} onChange={reload} />}<Notes /><Password /></div>}
     </>
   );
 }
@@ -92,6 +93,25 @@ function Preferences({ user }) {
         </div>
         <Button type="submit" disabled={isSubmitting}>Save settings</Button>
       </form>
+    </Panel>
+  );
+}
+
+function Emails({ user, onChange }) {
+  const [sent, setSent] = useState(false);
+  const act = (request, then) => request.then(then, (e) => toast.error(e.message));
+  return (
+    <Panel title="Email" description={user.email}>
+      {!user.emailVerified && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning px-4 py-3 text-sm">
+          <span>{sent ? "Link sent. Open it within 24 hours." : "Confirm your address to get emails."}</span>
+          <Button size="sm" variant="outline" disabled={sent} onClick={() => act(api("/user/verification", { method: "POST" }), () => setSent(true))}>Send link</Button>
+        </div>
+      )}
+      <label className="flex items-center justify-between gap-4 text-sm">
+        <span>Email me when a scheduled task needs approval or ends</span>
+        <Switch checked={user.preferences.emailNotifications} onCheckedChange={(emailNotifications) => act(api("/user", { method: "PATCH", body: { preferences: { emailNotifications } } }), onChange)} />
+      </label>
     </Panel>
   );
 }

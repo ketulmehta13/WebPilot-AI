@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, applyFieldErrors } from "@/lib/api";
 import { loginSchema, registerSchema } from "@/lib/validations/auth";
+import { cn } from "@/lib/utils";
 import { Field } from "./field";
 
 const MODES = {
@@ -43,7 +44,8 @@ export function AuthForm({ mode }) {
         {errors.root && <p role="alert" className="text-sm text-destructive">{errors.root.message}</p>}
         <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>{submitLabel}</Button>
       </form>
-      <p className="mt-6 text-sm text-muted-foreground">{other[0]} <Link href={other[1]} className="font-bold text-foreground underline underline-offset-2">{other[2]}</Link></p>
+      {!isNew && <p className="mt-6 text-sm"><Link href="/forgot-password" className="font-bold underline underline-offset-2">Forgot your password?</Link></p>}
+      <p className={cn("text-sm text-muted-foreground", isNew ? "mt-6" : "mt-2")}>{other[0]} <Link href={other[1]} className="font-bold text-foreground underline underline-offset-2">{other[2]}</Link></p>
     </>
   );
 }

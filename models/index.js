@@ -1,6 +1,8 @@
 export { default as AgentExecution } from "./AgentExecution.js";
 export { default as ApprovalRequest } from "./ApprovalRequest.js";
+export { default as AuthToken } from "./AuthToken.js";
 export { default as BrowserSession } from "./BrowserSession.js";
+export { default as Notification } from "./Notification.js";
 export { default as RateLimit } from "./RateLimit.js";
 export { default as Screenshot } from "./Screenshot.js";
 export { default as Session } from "./Session.js";

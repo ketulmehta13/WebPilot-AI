@@ -4,7 +4,7 @@ import { PLACEHOLDER } from "@/lib/validations/workflow";
 import { Workflow } from "@/models";
 import { createTask } from "./task.service";
 
-const publicWorkflow = (w) => ({
+export const publicWorkflow = (w) => ({
   id: String(w._id),
   name: w.name,
   description: w.description,
@@ -12,6 +12,10 @@ const publicWorkflow = (w) => ({
   startUrl: w.startUrl,
   allowedDomains: w.allowedDomains,
   variables: w.variables.map(({ name, label, defaultValue }) => ({ name, label, defaultValue })),
+  schedule: w.schedule && {
+    days: w.schedule.days, time: w.schedule.time, timezone: w.schedule.timezone, variables: w.schedule.variables ?? {},
+    nextRunAt: w.schedule.nextRunAt, lastError: w.schedule.lastError,
+  },
   runCount: w.runCount,
   lastRunAt: w.lastRunAt,
   updatedAt: w.updatedAt,
@@ -60,13 +64,13 @@ export function renderPrompt(workflow, values) {
   });
 }
 
-export async function runWorkflow(user, id, { variables }, idempotencyKey) {
+export async function runWorkflow(user, id, { variables }, idempotencyKey, { scheduled = false } = {}) {
   const workflow = await ownedWorkflow(user._id, id);
   const prompt = renderPrompt(workflow, variables);
   if (prompt.length > 4000) throw new AppError(400, "INVALID_INPUT", "The filled-in task is longer than 4000 characters.");
   const task = await createTask(
     user,
-    { prompt, startUrl: workflow.startUrl, allowedDomains: workflow.allowedDomains, title: workflow.name, workflow: workflow._id },
+    { prompt, startUrl: workflow.startUrl, allowedDomains: workflow.allowedDomains, title: workflow.name, workflow: workflow._id, scheduled },
     idempotencyKey,
   );
   await Workflow.updateOne({ _id: id }, { $inc: { runCount: 1 }, lastRunAt: new Date() }, { timestamps: false });

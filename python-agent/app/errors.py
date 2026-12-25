@@ -12,7 +12,7 @@ class TaskCancelled(Exception):
 
 
 class TaskParked(Exception):
-    """The task stays paused. Its browser and worker slot are released until the user resumes it."""
+    """The task waits for the user, paused or for an approval, without holding a browser and a worker slot."""
 
 
 class ActionError(Exception):

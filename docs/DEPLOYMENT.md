@@ -55,8 +55,9 @@ Browsers never receive this key. They get one-hour tokens that can only listen t
    | `REDIS_URL` | From step 2 |
    | `DEFAULT_PROVIDER` | `anthropic`, `gemini` or `openai` |
    | `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY` | Keys for the providers you offer |
-   | `WORKER_CONCURRENCY` | Tasks at the same time per instance. Tasks waiting for approval count |
-   | `APPROVAL_TIMEOUT_SECONDS`, `PAUSE_HOLD_SECONDS` | Optional. How long a task waits for approval (900), and how long a paused task keeps its browser (120) |
+   | `WORKER_CONCURRENCY` | Tasks at the same time per instance. A task waiting for approval counts only for its first 2 minutes |
+   | `APPROVAL_TIMEOUT_SECONDS` | Optional. How long an approval request stays open (86400, at most 172800) |
+   | `APPROVAL_HOLD_SECONDS`, `PAUSE_HOLD_SECONDS` | Optional. How long a waiting or paused task keeps its browser (120) |
 
    Never set `ALLOW_PRIVATE_NETWORK`; it is for tests.
 
@@ -81,11 +82,12 @@ To handle more tasks, add instances; they share the queue. You can also run API 
    | `AGENT_SERVICE_URL` | Address of the engine |
    | `AGENT_SERVICE_SECRET` | Same value as in the engine |
    | `REALTIME_API_KEY`, `REALTIME_API_SECRET` | From step 3, if used |
+   | `SMTP_URL`, `EMAIL_FROM` | Any mail provider, for example `smtps://user:password@smtp.example.com:465` and `WebPilot <no-reply@example.com>`. Write special characters in the user name or password URL-encoded. Without them, password reset and emails are off |
 
 3. Choose a function region near the Atlas cluster.
 4. Deploy, then open `/api/health`. It returns `{"status":"ok"}` when the database is reachable.
 
-An engine sends callbacks to one address, `WEB_APP_URL`. Preview deployments therefore need their own engine, and Vercel's Deployment Protection must let `/api/webhooks/agent` through.
+An engine sends callbacks to one address, `WEB_APP_URL`. Preview deployments therefore need their own engine, and Vercel's Deployment Protection must let `/api/webhooks/*` through.
 
 ## Check the result
 
@@ -95,6 +97,8 @@ Create an account and run: *Collect the titles of the 5 top stories*, with start
 |---|---|
 | Task stays on "Not sent yet" | `AGENT_SERVICE_URL` is wrong or the engine is down. Use "Send again" after fixing it |
 | Task stays on "Queued" | No worker is running, or callbacks fail: look for `Callback for ... failed` in the engine log |
+| Scheduled workflows do not start | The engine log shows `Schedule check failed`: `WEB_APP_URL` is wrong or the secrets differ |
+| No emails arrive | See the web app log for `[email]`: wrong `SMTP_URL`, or the provider refuses the sender address |
 | `HTTP 401` in the engine log | The secrets differ, a clock is off by over 5 minutes, or Deployment Protection is blocking callbacks |
 | "The agent engine has no API key for ..." | The key for that provider is missing in the engine |
 | "The AI provider returned an error" | See the engine log: wrong key, no credit, or no access to the model |

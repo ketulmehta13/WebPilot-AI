@@ -44,6 +44,7 @@ class Observation:
     text: str = ""
     elements: list[dict] = field(default_factory=list)
     hidden_elements: int = 0
+    filled: list[list[str]] = field(default_factory=list)
     links: list[list[str]] = field(default_factory=list)
     scroll: dict = field(default_factory=lambda: {"y": 0, "max": 0})
 
@@ -171,7 +172,7 @@ class BrowserSession:
                 await self.page.wait_for_timeout(500)
         return Observation(
             url=self.page.url, title=data["title"], text=data["text"], elements=data["elements"],
-            hidden_elements=data["hiddenElements"], links=data["links"], scroll=data["scroll"],
+            hidden_elements=data["hiddenElements"], filled=data["filled"], links=data["links"], scroll=data["scroll"],
         )
 
     async def screenshot(self) -> str:

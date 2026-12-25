@@ -1,18 +1,21 @@
 import "server-only";
 import { AppError, notFound } from "@/lib/errors";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { Session, User, UserMemory } from "@/models";
+import { AuthToken, Session, User, UserMemory } from "@/models";
+import { emailEnabled } from "./email.service";
 
 const MAX_MEMORIES = 50;
 
 export function publicUser(user) {
-  const { allowedDomains = [], blockedDomains = [], approvalMode, provider, maxSteps } = user.preferences ?? {};
+  const { allowedDomains = [], blockedDomains = [], approvalMode, provider, maxSteps, emailNotifications = true } = user.preferences ?? {};
   return {
     id: String(user._id),
     name: user.name,
     email: user.email,
+    emailVerified: Boolean(user.emailVerifiedAt),
+    emailEnabled: emailEnabled(),
     createdAt: user.createdAt,
-    preferences: { allowedDomains, blockedDomains, approvalMode, provider, maxSteps },
+    preferences: { allowedDomains, blockedDomains, approvalMode, provider, maxSteps, emailNotifications },
   };
 }
 
@@ -55,7 +58,7 @@ export async function changePassword(userId, { currentPassword, newPassword }) {
   }
   user.passwordHash = await hashPassword(newPassword);
   await user.save();
-  await Session.deleteMany({ user: userId });
+  await Promise.all([Session.deleteMany({ user: userId }), AuthToken.deleteMany({ user: userId, purpose: "reset" })]);
 }
 
 const publicMemory = (m) => ({ id: String(m._id), content: m.content, createdAt: m.createdAt });

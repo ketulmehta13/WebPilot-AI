@@ -14,6 +14,7 @@ TTL = 3 * 86_400
 QUEUE = "wp:queue"
 GROUP = "workers"
 UNDELIVERED = "wp:undelivered"
+WAITING = "wp:waiting"  # parked tasks by the time their approval request expires
 TERMINAL = {"completed", "failed", "cancelled"}
 
 
@@ -71,15 +72,31 @@ class Store:
         await self.redis.xdel(QUEUE, entry_id)
 
     async def park(self, task_id: str) -> None:
-        """Take a paused task off the queue. If it was resumed in the meantime, put it straight back."""
+        """Take a waiting task off the queue. If the user answered in the meantime, put it straight back."""
         await self.set_flag(task_id, "parked")
-        if "pause" not in await self.meta(task_id):
+        meta, waiting = await self.meta(task_id), await self.waiting(task_id)
+        if "cancel" in meta:
+            await self.set_status(task_id, "cancelled", "Cancelled")
+            return
+        if waiting:
+            await self.redis.zadd(WAITING, {task_id: waiting["expires"]})
+        if waiting or "pause" not in meta:
             await self.unpark(task_id)
 
     async def unpark(self, task_id: str) -> None:
+        """Queue a parked task again, unless it still waits for an approval."""
+        waiting = await self.waiting(task_id)
+        if waiting and time.time() <= waiting["expires"] and not await self.decision(task_id, waiting["id"]):
+            return
+        await self.redis.zrem(WAITING, task_id)
         if await self.redis.hdel(self.key(task_id), "parked"):  # only one caller gets to queue it again
             await self.redis.hdel(self.key(task_id), "attempts")
             await self.redis.xadd(QUEUE, {"task": task_id}, maxlen=10_000, approximate=True)
+
+    async def wake_expired(self) -> None:
+        """Let tasks go on whose approval request nobody answered in time."""
+        for task_id in await self.redis.zrangebyscore(WAITING, 0, time.time(), start=0, num=20):
+            await self.unpark(task_id)
 
     # ── locks ────────────────────────────────────────────────────────────────
     async def lock(self, name: str, token: str, seconds: int) -> bool:
@@ -188,6 +205,14 @@ class Store:
 
     async def decision(self, task_id: str, approval_id: str) -> str | None:
         return await self.redis.hget(self.key(task_id, "decisions"), approval_id)
+
+    async def set_waiting(self, task_id: str, waiting: dict) -> None:
+        await self.redis.hset(self.key(task_id), "waiting", json.dumps(waiting))
+
+    async def waiting(self, task_id: str) -> dict | None:
+        """The approval request a task was parked with."""
+        raw = await self.redis.hget(self.key(task_id), "waiting")
+        return json.loads(raw) if raw else None
 
     async def undecided(self, task_id: str) -> list[str]:
         opened = await self.redis.hkeys(self.key(task_id, "approvals"))

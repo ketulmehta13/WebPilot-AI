@@ -18,3 +18,8 @@ export async function signUp(email = "pilot@example.com") {
   const { data } = await call(register, { method: "POST", body: { name: "Pilot", email, password: "correct-horse-1" } });
   return data;
 }
+
+/** Waits for everything passed to after(). */
+export async function settled() {
+  while (globalThis.afterWork.length) await globalThis.afterWork.shift();
+}

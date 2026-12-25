@@ -83,7 +83,7 @@ async function dispatch(task) {
   ).lean();
 }
 
-export async function createTask(user, { prompt, startUrl = null, allowedDomains, title, workflow = null }, idempotencyKey) {
+export async function createTask(user, { prompt, startUrl = null, allowedDomains, title, workflow = null, scheduled = false }, idempotencyKey) {
   if (idempotencyKey) {
     const existing = await Task.findOne({ user: user._id, idempotencyKey }).lean();
     if (existing) return publicTask(existing);
@@ -101,6 +101,7 @@ export async function createTask(user, { prompt, startUrl = null, allowedDomains
     task = await Task.create({
       user: user._id,
       workflow,
+      scheduled,
       title: title ?? titleFrom(prompt),
       prompt,
       startUrl,
@@ -123,6 +124,15 @@ export async function createTask(user, { prompt, startUrl = null, allowedDomains
     throw tooMany();
   }
   return publicTask(await dispatch(task.toObject()));
+}
+
+/** Tasks the engine did not accept, for example during a restart. They are sent again automatically for a day. */
+export async function resendPendingTasks(now) {
+  const waiting = await Task.find({
+    status: "pending", updatedAt: { $lte: new Date(now - 60_000) }, createdAt: { $gte: new Date(now - 86_400_000) },
+  }).sort({ updatedAt: 1 }).limit(10).lean();
+  const sent = await Promise.all(waiting.map(dispatch));
+  return sent.filter((task) => task && !task.dispatchError).length;
 }
 
 export async function listTasks(userId, { page, limit, status, workflow, q }) {

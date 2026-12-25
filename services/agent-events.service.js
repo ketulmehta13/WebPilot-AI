@@ -1,6 +1,9 @@
 import "server-only";
+import { after } from "next/server";
+import { env } from "@/lib/env";
 import { isTerminal, TERMINAL_STATUSES } from "@/lib/constants";
 import { AgentExecution, ApprovalRequest, BrowserSession, Screenshot, Task, TaskEvent, TaskResult, UsageRecord } from "@/models";
+import { deliverNotifications, queueNotification } from "./email.service";
 import { notifyTask } from "./realtime.service";
 
 const upsert = { upsert: true };
@@ -11,15 +14,33 @@ const upsert = { upsert: true };
  * Returns `stop: true` when the engine should abandon the task.
  */
 export async function applyAgentEvents({ taskId, events }) {
-  const task = await Task.findById(taskId).select("user status lastSeq").lean();
+  const task = await Task.findById(taskId).select("user status lastSeq scheduled title").lean();
   if (!task || (isTerminal(task.status) && task.lastSeq === 0)) {
     return { stop: true, lastSeq: 0 }; // deleted, or cancelled before the engine accepted it
   }
   const ordered = [...events].sort((a, b) => a.seq - b.seq);
   for (const event of ordered) await applyEvent(task, event);
+  if (task.scheduled && (await queueEmails(task, ordered))) after(() => deliverNotifications());
   const latest = await Task.findById(taskId).select("status lastSeq").lean();
   await notifyTask(task.user, taskId, { seq: ordered.at(-1).seq, status: latest?.status });
   return { stop: false, lastSeq: latest?.lastSeq ?? 0 };
+}
+
+/** For scheduled tasks: tells the user when an approval is needed and how the task ended. */
+async function queueEmails(task, events) {
+  const link = new URL(`/dashboard/tasks/${task._id}`, env().NEXT_PUBLIC_APP_URL).href;
+  const mails = events.flatMap(({ seq, type, payload }) => {
+    if (type === "approval.requested") {
+      const until = new Date(payload.expiresAt).toUTCString();
+      return { seq, subject: `Approval needed: ${task.title}`, text: `Your scheduled task “${task.title}” wants to do this and is waiting for your approval until ${until}:\n\n${payload.description}\n\nReview it here: ${link}` };
+    }
+    if (type !== "status") return [];
+    if (payload.status === "completed") return { seq, subject: `Finished: ${task.title}`, text: `Your scheduled task “${task.title}” is finished.\n\nRead the report: ${link}` };
+    if (payload.status === "failed") return { seq, subject: `Failed: ${task.title}`, text: `Your scheduled task “${task.title}” did not succeed. ${payload.error?.message ?? ""}\n\nSee what happened: ${link}` };
+    return [];
+  });
+  for (const { seq, ...mail } of mails) await queueNotification(task.user, `${task._id}:${seq}`, mail);
+  return mails.length > 0;
 }
 
 async function applyEvent(task, event) {

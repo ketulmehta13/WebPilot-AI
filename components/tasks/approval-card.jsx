@@ -38,7 +38,7 @@ export function ApprovalCard({ approval, onDecided }) {
         <Button disabled={!!sending || left === 0} onClick={() => decide("approved")}>Approve</Button>
         <Button variant="outline" disabled={!!sending || left === 0} onClick={() => decide("rejected")}>Reject</Button>
         <span className="text-xs tabular-nums text-muted-foreground">
-          {left === 0 ? "Expired" : left != null && `Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}
+          {left === 0 ? "Expired" : left != null && `Expires in ${left >= 3600 ? `${Math.floor(left / 3600)} h ${Math.floor((left % 3600) / 60)} min` : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}`}
         </span>
       </div>
     </section>

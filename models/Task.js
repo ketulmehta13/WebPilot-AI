@@ -10,6 +10,7 @@ const schema = new Schema(
   {
     user: ownedBy,
     workflow: { type: Schema.Types.ObjectId, ref: "Workflow", default: null },
+    scheduled: { type: Boolean, default: false }, // started by a schedule, so nobody may be watching
     title: { type: String, required: true, maxlength: 140 },
     prompt: { type: String, required: true, maxlength: 4000 },
     startUrl: { type: String, maxlength: 2000, default: null },
@@ -44,6 +45,7 @@ const schema = new Schema(
 
 schema.index({ user: 1, createdAt: -1 });
 schema.index({ user: 1, status: 1, createdAt: -1 });
+schema.index({ status: 1, updatedAt: 1 }); // tasks the engine did not accept yet
 schema.index({ user: 1, workflow: 1, createdAt: -1 });
 schema.index(
   { user: 1, idempotencyKey: 1 },

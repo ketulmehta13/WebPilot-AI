@@ -103,6 +103,50 @@ async def test_paused_task_is_parked_and_continues_later(store, settings, spec, 
     assert (await store.meta(TASK_ID))["final"] == "completed"
 
 
+async def park_for_approval(store, settings, task, *decisions):
+    settings.approval_hold_seconds = 0
+    assert await runner(store, settings, scripted(*decisions)).run(task) is True
+    assert (await store.meta(TASK_ID))["status"] == "awaiting_approval"
+    assert (await events(store))[-1]["type"] == "session.closed"
+    return (await store.waiting(TASK_ID))["id"]
+
+
+async def test_an_approval_given_after_parking_counts_once(store, settings, spec, site, hits):
+    task = spec(startUrl=f"{site}/order")
+    fill, order = step("type", on="Quantity", text="2"), step("click", on="Place order")
+    approval = await park_for_approval(store, settings, task, fill, order)
+    assert not any(h.startswith("POST") for h in hits)
+    await store.decide(TASK_ID, approval, "approved")
+
+    # The reload cleared the field. The approved step is accepted only with the same input as before.
+    model = scripted(fill, order, step("navigate", url=f"{site}/order"), fill, order)
+    assert await runner(store, settings, model).run(task) is True, "a second order needs a second approval"
+    assert "NOT been carried out" in next(p for name, p in model.prompts if name == "Decision")
+    assert sum(h.startswith("POST") for h in hits) == 1
+    assert len(await events(store, "approval.requested")) == 2
+
+
+async def test_a_parked_approval_does_not_cover_different_input(store, settings, spec, site, hits):
+    task = spec(startUrl=f"{site}/order")
+    order = step("click", on="Place order")
+    approval = await park_for_approval(store, settings, task, step("type", on="Quantity", text="2"), order)
+    await store.decide(TASK_ID, approval, "approved")
+    assert await runner(store, settings, scripted(step("type", on="Quantity", text="200"), order)).run(task) is True
+    assert not any(h.startswith("POST") for h in hits)
+
+
+@pytest.mark.parametrize("answer", ["rejected", "expired"])
+async def test_a_parked_task_goes_on_without_the_step(store, settings, spec, site, hits, answer):
+    task = spec(startUrl=f"{site}/order")
+    approval = await park_for_approval(store, settings, task, step("click", on="Place order"))
+    await store.decide(TASK_ID, approval, answer)
+    model = scripted(step("finish"))
+    assert await runner(store, settings, model).run(task) is False
+    assert "Do not attempt it again" in next(p for name, p in model.prompts if name == "Decision")
+    assert not any(h.startswith("POST") for h in hits)
+    assert (await store.meta(TASK_ID))["final"] == "completed"
+
+
 async def test_passwords_are_never_typed(store, settings, spec, site, hits):
     model = scripted(step("type", on="Password", text="hunter2", submit=True), step("finish"))
     await runner(store, settings, model).run(spec(startUrl=f"{site}/login"))

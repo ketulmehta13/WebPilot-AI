@@ -19,6 +19,7 @@ from app.agents.recovery import recovery
 from app.agents.reporter import reporter
 from app.agents.safety import safety
 from app.agents.verifier import verifier
+from app.errors import TaskParked
 from app.graph.context import RunContext
 from app.graph.state import RunState
 
@@ -71,6 +72,9 @@ def _instrument(ctx: RunContext, name: str, agent):
 
         try:
             update, summary = await agent(ctx, state)
+        except TaskParked:
+            await done("succeeded", "Waiting for your approval")
+            raise
         except Exception as error:
             await done("failed", type(error).__name__)
             raise

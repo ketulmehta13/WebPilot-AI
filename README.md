@@ -16,6 +16,8 @@ Browser ──► Next.js on Vercel ──signed request──► Python agent e
 3. A worker runs the agents and records events in Redis. They are delivered to `/api/webhooks/agent`, signed, in order and with retries.
 4. The web app stores each event and notifies open pages through Ably. Without Ably keys, pages poll every 2 seconds.
 
+**Schedules.** A workflow can run by itself on chosen weekdays at a set time. The engine calls `/api/webhooks/scheduler` every 30 seconds; the web app starts what is due, sends tasks again that the engine missed, and delivers waiting emails.
+
 If a worker dies, another one continues from the last checkpoint after about a minute. It does not repeat a step that may already have happened.
 
 | Agent | Job |
@@ -44,7 +46,7 @@ You need Node.js 24+, Docker, and an API key for Anthropic, Gemini or OpenAI.
    - `.env.local`: one value as `AUTH_SECRET`, the other as `AGENT_SERVICE_SECRET`.
    - `python-agent/.env`: the same `AGENT_SERVICE_SECRET`, and your AI provider key.
 
-2. Start MongoDB, Redis and the engine, then the web app:
+2. Start MongoDB, Redis, a local mail catcher and the engine, then the web app:
 
    ```bash
    docker compose up -d --build
@@ -52,7 +54,7 @@ You need Node.js 24+, Docker, and an API key for Anthropic, Gemini or OpenAI.
    npm run dev
    ```
 
-3. Open http://localhost:3000 and create an account.
+3. Open http://localhost:3000 and create an account. Emails sent by the local app appear at http://localhost:8025.
 
 To run the engine without Docker (Python 3.12+):
 
@@ -91,6 +93,7 @@ To try the whole product without an AI key, start `python -m tests.e2e_engine` i
 ## Security model
 
 - **Accounts:** HTTP-only session cookie, only its HMAC is stored; scrypt passwords; origin check on writes; rate limits in MongoDB. Every query is scoped to the signed-in user.
+- **Email links:** password reset (1 hour) and address confirmation (24 hours) work once; only an HMAC of each is stored. A reset signs out every device. The form does not reveal which addresses have an account.
 - **Between services:** HMAC-SHA256 over timestamp, method, path and body, valid for 5 minutes. AI keys exist only in the engine.
 - **Approvals:** fixed rules, not the model, decide that purchases, form submissions, messages and deletions need approval. So does opening an address the model wrote itself if it could carry data to an unfamiliar site. An approval counts only for the exact button you saw. Passwords, card data and files are never filled in.
 - **Browser:** each task has its own Chromium. All its traffic passes a proxy that refuses private network addresses and blocked sites, including after redirects.
@@ -100,7 +103,7 @@ Limits worth knowing:
 
 - The approval rules match English button labels, plus form submissions and the model's own judgement in any language.
 - A site you allow can still receive what the agent types into its forms or puts in a short address. With an allowlist, a link that redirects elsewhere is refused before its content is read, but the first request has already been sent.
-- A task waiting for approval keeps its browser and worker slot, for up to 15 minutes by default. A paused task gives them up after 2 minutes and reloads its page when resumed.
-- There is no email verification or password reset yet.
+- A task that is paused or waits for approval gives up its browser after 2 minutes and reloads its page when it goes on. An approval given later counts only if the page and everything filled in are exactly as before; otherwise you are asked again. Approval requests expire after a day.
+- Scheduled runs that are more than 6 hours late, for example after an outage, are skipped.
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) to deploy, and [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) for status.

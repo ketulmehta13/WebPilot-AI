@@ -15,6 +15,7 @@ from app.config import Settings, get_settings
 from app.schemas import ApprovalCreate, ApprovalDecision, TaskSpec
 from app.services.dispatcher import Dispatcher
 from app.services.runner import Runner
+from app.services.scheduler import Scheduler
 from app.services.store import TERMINAL, Store
 from app.services.worker import Worker
 from app.signing import verify_signature
@@ -64,7 +65,7 @@ def create_app(settings: Settings | None = None, store: Store | None = None, run
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        jobs = [asyncio.create_task(Dispatcher(store, settings).run())]
+        jobs = [asyncio.create_task(Dispatcher(store, settings).run()), asyncio.create_task(Scheduler(store, settings).run())]
         if settings.run_worker:
             worker = Worker(store, runner or Runner(store, settings), settings.worker_concurrency)
             jobs.append(asyncio.create_task(worker.run()))
@@ -135,9 +136,9 @@ def create_app(settings: Settings | None = None, store: Store | None = None, run
 
     @app.post("/v1/tasks/{task_id}/cancel", status_code=202, **protected)
     async def cancel(task_id: str = Depends(known)):
-        meta = await store.meta(task_id)
-        if meta["status"] not in TERMINAL:
+        if (await store.meta(task_id))["status"] not in TERMINAL:
             await store.set_flag(task_id, "cancel")
+            meta = await store.meta(task_id)  # read after setting the flag, so a task being parked right now is not missed
             if meta["status"] == "queued" or "parked" in meta:  # no worker has it, so close it here
                 await store.set_status(task_id, "cancelled", "Cancelled")
         return {"ok": True}
@@ -166,6 +167,7 @@ def create_app(settings: Settings | None = None, store: Store | None = None, run
             raise HTTPException(404, "Unknown approval request.")
         if standing != body.decision:
             raise HTTPException(409, f"This request was already {standing}.")
+        await store.unpark(task_id)
         return {"decision": standing}
 
     return app

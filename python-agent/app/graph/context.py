@@ -52,7 +52,9 @@ class RunContext:
         """Called between steps: honours pause, cancel and approvals requested through the API."""
         await self._raise_if_cancelled()
         while hold := await self.store.next_hold(self.task_id):
-            decision = await self.wait_for_approval(hold["id"], hold["expires"], "continue", hold["description"], hold["reason"])
+            decision = await self.wait_for_approval(
+                hold["id"], hold["expires"], "continue", hold["description"], hold["reason"], fingerprint=None
+            )
             if decision != "approved":
                 raise TaskCancelled
         if may_pause and (await self.store.meta(self.task_id)).get("pause"):
@@ -66,12 +68,15 @@ class RunContext:
                     await asyncio.sleep(POLL_SECONDS)
             await self.store.set_status(self.task_id, "running", "Resumed")
 
-    async def ask_approval(self, action: str, description: str, reason: str) -> str:
+    async def ask_approval(self, action: str, description: str, reason: str, fingerprint: str) -> str:
         approval_id, _ = await self.store.open_approval(self.task_id, self.settings.approval_timeout_seconds)
         expires = time.time() + self.settings.approval_timeout_seconds
-        return await self.wait_for_approval(approval_id, expires, action, description, reason)
+        return await self.wait_for_approval(approval_id, expires, action, description, reason, fingerprint)
 
-    async def wait_for_approval(self, approval_id: str, expires: float, action: str, description: str, reason: str) -> str:
+    async def wait_for_approval(
+        self, approval_id: str, expires: float, action: str, description: str, reason: str, fingerprint: str | None
+    ) -> str:
+        """Waits with the browser open for a while, then parks the task. `fingerprint` is None for holds set through the API."""
         await self.emit(
             "approval.requested",
             {
@@ -81,12 +86,16 @@ class RunContext:
             agent="safety", message=f"Needs your approval: {description}",
         )
         await self.store.set_status(self.task_id, "awaiting_approval", "Waiting for your approval")
+        hold_until = time.monotonic() + self.settings.approval_hold_seconds
         async with self._clock_stopped():
             while not (decision := await self.store.decision(self.task_id, approval_id)):
                 await self._raise_if_cancelled()
                 if time.time() > expires:
                     decision = await self.store.decide(self.task_id, approval_id, "expired")
                     break
+                if time.monotonic() > hold_until:
+                    await self.store.set_waiting(self.task_id, {"id": approval_id, "expires": expires, "fingerprint": fingerprint})
+                    raise TaskParked
                 await asyncio.sleep(POLL_SECONDS)
         await self.emit(
             "approval.resolved", {"approvalId": approval_id, "decision": decision}, agent="safety", message=f"Request {decision}"

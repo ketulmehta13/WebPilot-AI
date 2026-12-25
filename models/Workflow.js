@@ -9,6 +9,19 @@ const variable = new Schema(
   { _id: false },
 );
 
+const schedule = new Schema(
+  {
+    days: { type: [Number], required: true }, // 0 is Sunday
+    time: { type: String, required: true },
+    timezone: { type: String, required: true },
+    variables: { type: Schema.Types.Mixed, default: {} },
+    nextRunAt: { type: Date, required: true },
+    checkAt: { type: Date, required: true }, // when the scheduler looks at it next: later than nextRunAt while retrying
+    lastError: { type: String, default: null },
+  },
+  { _id: false, minimize: false },
+);
+
 const schema = new Schema(
   {
     user: ownedBy,
@@ -18,6 +31,7 @@ const schema = new Schema(
     startUrl: { type: String, maxlength: 2000, default: null },
     allowedDomains: { type: [String], default: [] },
     variables: { type: [variable], default: [], validate: (v) => v.length <= 10 },
+    schedule: { type: schedule, default: null },
     runCount: { type: Number, default: 0 },
     lastRunAt: { type: Date, default: null },
   },
@@ -25,5 +39,6 @@ const schema = new Schema(
 );
 
 schema.index({ user: 1, updatedAt: -1 });
+schema.index({ "schedule.checkAt": 1 });
 
 export default defineModel("Workflow", schema);

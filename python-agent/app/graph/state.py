@@ -9,6 +9,7 @@ class RunState(TypedDict):
     next: str  # agent to run next
     plan: dict | None  # objective, steps, success_criteria, fields
     history: list[dict]  # what was done: step, description, url, outcome
+    approved: str | None  # fingerprint of a step the user approved while the task was parked; good for one use
     decision: dict | None  # action chosen by the navigator and not yet finished
     records: list[dict]  # {"fields": {name: value}, "source": url}
     evidence: list[dict]  # {"url", "title", "excerpt"} for pages data came from
@@ -29,7 +30,7 @@ class RunState(TypedDict):
 
 def initial_state(spec: TaskSpec) -> RunState:
     return RunState(
-        next="planner", plan=None, history=[], decision=None, records=[], evidence=[], ungrounded=[], steps=0, failures=0,
+        next="planner", plan=None, history=[], approved=None, decision=None, records=[], evidence=[], ungrounded=[], steps=0, failures=0,
         replans=0, reviews=0, feedback="", finish_reason="", verification=None, report="", url=spec.startUrl or "about:blank",
         input_tokens=0, output_tokens=0, active_seconds=0.0,
     )

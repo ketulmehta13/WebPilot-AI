@@ -10,6 +10,7 @@ The repository was empty when this architecture was adopted, so nothing was migr
 | 4 | Dashboard UI and live updates | Done |
 | 5 | End-to-end verification, security review, Docker, deployment docs | Done |
 | 6 | First live runs with Gemini, new design | Done |
+| 7 | Schedules, email, password reset, approvals that do not block a worker | Done |
 
 ## Phase 1
 
@@ -65,7 +66,19 @@ The repository was empty when this architecture was adopted, so nothing was migr
 - Theme: Indigo Mono colours from 21st.dev, type and shapes like ModelPulse. Signed-in layout: sidebar on the left, theme button and profile menu at the top right. The task form is on its own page. The dot grid moves on the landing page only.
 - Tests: 88 for the engine, 27 for the web app. Text contrast checked in light and dark on the main pages.
 
+## Phase 7: schedules, email, long approvals
+
+- Workflows can run on chosen weekdays at a set time, in the user's timezone and across clock changes. One task per occurrence, also with several engine instances or after a crash.
+- Password reset and email confirmation with single-use links. Emails for scheduled tasks when an approval is needed and when they end, with retries. Any SMTP server works; locally Mailpit catches everything.
+- A task waiting for approval gives up its browser and worker after 2 minutes and can wait for a day. After the reload, the approval counts only if the page and the input are unchanged, and only once.
+- Tasks the engine missed are sent again automatically for a day.
+- Fixed: when a site dropped a connection, the engine's proxy left the page loading forever. This is probably the hang noted in phase 3.
+- Fixed: `package-lock.json` was incomplete, so `npm ci` failed.
+- Tests: 96 for the engine (19 of them full runs in Chromium), 48 for the web app. The whole flow was also driven in a browser with a real mail server, on a scripted model.
+
 ## Not verified yet
+
+- Sending through a real mail provider such as Gmail.
 
 - Live runs with Anthropic and OpenAI. Only their request format was checked, against a local stand-in.
 - Ably, MongoDB Atlas, Vercel and a hosted engine. These need accounts.

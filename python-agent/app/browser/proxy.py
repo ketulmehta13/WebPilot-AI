@@ -57,7 +57,12 @@ class EgressProxy:
                 ]
                 lines = [f"{method} {path} {version}".encode("latin-1"), *kept, b"Connection: close", b"", b""]
                 upstream.write(b"\r\n".join(lines))
-            await asyncio.gather(_pipe(reader, upstream), _pipe(upstream_reader, writer))
+            upload = asyncio.create_task(_pipe(reader, upstream))
+            try:
+                # Once the site is done or has dropped the connection, close ours too. Otherwise the page loads forever.
+                await _pipe(upstream_reader, writer)
+            finally:
+                upload.cancel()
         except PolicyViolation as error:
             log.info("Blocked connection: %s", error)
             await _reply(writer, "403 Forbidden", str(error))

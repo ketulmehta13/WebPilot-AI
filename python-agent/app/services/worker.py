@@ -26,6 +26,7 @@ class Worker:
     async def _loop(self, consumer: str) -> None:
         while True:
             try:
+                await self.store.wake_expired()
                 job = await self.store.next_job(consumer, self.stale_ms)
                 if job:
                     await self.process(consumer, *job)

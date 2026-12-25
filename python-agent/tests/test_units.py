@@ -1,15 +1,19 @@
+import asyncio
 import json
+import time
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app.browser.policy import NetworkPolicy, is_public
+from app.browser.proxy import EgressProxy
 from app.errors import PolicyViolation
 from app.main import create_app
 from app.services.dispatcher import CALLBACK_PATH, Dispatcher
 from app.services.llm import explain
 from app.services.runner import Runner
+from app.services.scheduler import TICK_PATH, Scheduler
 from app.services.store import QUEUE, UNDELIVERED
 from app.services.worker import MAX_ATTEMPTS, Worker
 from app.signing import signature_headers, verify_signature
@@ -172,6 +176,24 @@ class RecordingRunner:
         await self.store.set_status(spec.taskId, "completed", "Finished")
 
 
+async def test_proxy_hangs_up_when_the_site_drops_the_connection():
+    async def rude_site(_, writer):
+        writer.transport.abort()
+
+    site = await asyncio.start_server(rude_site, "127.0.0.1", 0)
+    proxy = EgressProxy(NetworkPolicy([], [], allow_private=True))
+    proxy_port = int((await proxy.start()).rsplit(":", 1)[1])
+    try:
+        port = site.sockets[0].getsockname()[1]
+        reader, writer = await asyncio.open_connection("127.0.0.1", proxy_port)
+        writer.write(f"POST http://127.0.0.1:{port}/ HTTP/1.1\r\nHost: x\r\n\r\n".encode())
+        await asyncio.wait_for(reader.read(), 5)
+        writer.close()
+    finally:
+        await proxy.stop()
+        site.close()
+
+
 async def test_abandoned_job_is_reclaimed_then_given_up(store, spec):
     await store.ensure_group()
     await store.enqueue(spec())
@@ -217,6 +239,54 @@ async def test_parked_task_frees_the_worker_and_is_queued_again(store, spec):
     assert job[1] == TASK_ID
     await worker.process("b", *job)  # not paused any more when parked: goes straight back
     assert (await store.next_job("b", 60_000, block_ms=1))[1] == TASK_ID
+
+
+async def test_task_parked_for_an_approval_wakes_when_answered_or_expired(store, spec):
+    class WaitingRunner(RecordingRunner):
+        async def run(self, spec):
+            await self.store.set_waiting(TASK_ID, {"id": self.approval, "expires": self.expires, "fingerprint": "f"})
+            return True
+
+    await store.ensure_group()
+    await store.enqueue(spec())
+    runner = WaitingRunner(store)
+    worker = Worker(store, runner, 1)
+
+    async def park(timeout):
+        runner.approval, _ = await store.open_approval(TASK_ID, timeout)
+        runner.expires = time.time() + timeout
+        await worker.process("a", *await store.next_job("a", 60_000, block_ms=1))
+
+    await park(60)
+    await store.unpark(TASK_ID)  # "resume" must not skip the approval
+    await store.wake_expired()
+    assert await store.next_job("a", 60_000, block_ms=1) is None
+    await store.decide(TASK_ID, runner.approval, "approved")
+    await store.unpark(TASK_ID)
+    await park(0.2)
+    await asyncio.sleep(0.3)
+    await store.wake_expired()
+    assert (await store.next_job("a", 60_000, block_ms=1))[1] == TASK_ID
+
+
+async def test_cancelling_while_a_task_is_being_parked_is_not_lost(store, spec):
+    await store.enqueue(spec())
+    await store.set_flag(TASK_ID, "cancel")
+    await store.park(TASK_ID)
+    assert (await store.meta(TASK_ID))["final"] == "cancelled"
+
+
+async def test_engine_instances_share_one_schedule_check(store, settings):
+    calls = []
+
+    def web_app(request: httpx.Request) -> httpx.Response:
+        assert verify_signature(SECRET, request.headers, "POST", TICK_PATH, request.content)
+        calls.append(request.url.path)
+        return httpx.Response(200, json={})
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(web_app))
+    results = await asyncio.gather(*(Scheduler(store, settings, client).tick() for _ in range(3)))
+    assert sorted(results) == [False, False, True] and len(calls) == 1
 
 
 # ── callbacks ────────────────────────────────────────────────────────────────
