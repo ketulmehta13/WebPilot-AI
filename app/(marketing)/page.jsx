@@ -31,7 +31,7 @@ export default function Home() {
         </section>
         <section aria-label="How it behaves" className="grid gap-4 pb-16 md:grid-cols-3">
           {POINTS.map(([title, text]) => (
-            <div key={title} className="rounded-xl border bg-card p-6 shadow-panel"><h2 className="font-bold">{title}</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p></div>
+            <div key={title} className="rounded-xl border border-outline bg-card p-6 shadow-panel"><h2 className="text-lg font-semibold">{title}</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p></div>
           ))}
         </section>
       </main>

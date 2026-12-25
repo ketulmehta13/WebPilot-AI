@@ -62,7 +62,7 @@ The repository was empty when this architecture was adopted, so nothing was migr
 - Default Gemini model is `gemini-3.5-flash-lite`. `gemini-3.8-flash` was overloaded at Google (503 and 504) on 2026-12-25.
 - Provider errors now say what is wrong: overloaded, usage limit, bad key, unknown model.
 - The agent can no longer finish with an empty table when the plan asks for data.
-- Theme: Indigo Mono from 21st.dev. Signed-in layout with top bar, task search, tabs and cards; the overview starts with the task form. The dot grid moves on the landing page only.
+- Theme: Indigo Mono colours from 21st.dev, type and shapes like ModelPulse. Signed-in layout: sidebar on the left, theme button and profile menu at the top right. The task form is on its own page. The dot grid moves on the landing page only.
 - Tests: 88 for the engine, 27 for the web app. Text contrast checked in light and dark on the main pages.
 
 ## Not verified yet

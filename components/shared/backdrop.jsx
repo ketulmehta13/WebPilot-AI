@@ -4,11 +4,11 @@ import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect, useRef } from "react";
 
-const GRID = 26; // px between dots
+const GRID = 24; // px between dots
 const FRAME = 33; // ms, about 30 frames per second
 const WAVE = { speed: 0.13, width: 90, every: 4200 }; // px per ms, px, ms
 
-/** Dot grid behind every page. On the landing page the dots blink and soft waves pass through; elsewhere they are still. */
+/** Page background. The dots move on the landing page and are still everywhere else. */
 export function Backdrop() {
   const ref = useRef(null);
   const { resolvedTheme } = useTheme();
@@ -76,7 +76,7 @@ export function Backdrop() {
         }
       }
       if (animated && !still.matches) request = requestAnimationFrame(loop);
-      else dots.forEach(({ x, y }) => dot(x, y, 1, 0.22));
+      else dots.forEach(({ x, y }) => dot(x, y, 1.1, 0.35));
     }
 
     start();

@@ -6,7 +6,12 @@
 /* What the interface needs beyond the theme. */
 :root {
   color-scheme: light;
+  /* Boxes: darker than the page, with a clear outline. */
+  --card: oklch(0.945 0.008 267);
+  --outline: oklch(0 0 0);
+  --input: oklch(0.72 0 0);
   --link: var(--primary);
+  --dots: #1f6bff;
   --good: #1b7a43;
   --warning: #8f5a00;
   --chart-completed: #4263c8;
@@ -17,7 +22,11 @@
 }
 .dark {
   color-scheme: dark;
+  --card: oklch(0.2103 0 267.51);
+  --outline: oklch(0.45 0 0);
+  --input: oklch(0.36 0 0);
   --link: oklch(0.7597 0.0804 267.01); /* the theme's second chart colour: readable as text on black */
+  --dots: #4d90ff;
   --good: #62c98c;
   --warning: #e9b14c;
   --chart-completed: #5b7be0;
@@ -27,7 +36,7 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -48,6 +57,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
+  --color-outline: var(--outline);
   --color-link: var(--link);
   --color-good: var(--good);
   --color-warning: var(--warning);
@@ -55,14 +65,14 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: 12px; /* boxes, buttons and fields */
   --shadow-panel: var(--shadow-panel);
 }
 
 @layer base {
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground antialiased; }
-  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.025em; }
   button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
 }
 
@@ -73,7 +83,7 @@
     radial-gradient(56rem 30rem at 50% -10rem, var(--glow), transparent 70%),
     radial-gradient(48rem 34rem at 100% 105%, var(--glow-soft), transparent 70%);
 }
-.backdrop canvas { width: 100%; height: 100%; color: var(--link); }
+.backdrop canvas { width: 100%; height: 100%; color: var(--dots); }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

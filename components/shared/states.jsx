@@ -14,7 +14,7 @@ export function LoadError({ error, onRetry }) {
 
 export function Empty({ title, children, action }) {
   return (
-    <div className="rounded-xl border border-dashed bg-card/60 p-12 text-center">
+    <div className="rounded-xl border border-outline bg-card p-12 shadow-panel text-center">
       <p className="font-bold">{title}</p>
       <p className="mx-auto mt-1 max-w-prose text-sm text-muted-foreground">{children}</p>
       {action && <div className="mt-4">{action}</div>}
@@ -24,8 +24,8 @@ export function Empty({ title, children, action }) {
 
 export function Rows({ count = 4 }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading">
-      {Array.from({ length: count }, (_, i) => <Skeleton key={i} className="h-32 w-full rounded-xl" />)}
+    <div className="space-y-2" role="status" aria-label="Loading">
+      {Array.from({ length: count }, (_, i) => <Skeleton key={i} className="h-14 w-full rounded-xl" />)}
     </div>
   );
 }
@@ -34,7 +34,7 @@ export function PageHeader({ title, children, action }) {
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
+        <h1 className="text-3xl font-bold">{title}</h1>
         {children && <p className="mt-1 max-w-prose text-sm text-muted-foreground">{children}</p>}
       </div>
       {action}

@@ -29,7 +29,7 @@ export function TaskView({ id }) {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 basis-80">
-          <h1 className="text-2xl font-bold break-words">{task.title}</h1>
+          <h1 className="text-3xl font-bold break-words">{task.title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">Created {dateTime(task.createdAt)}</p>
         </div>
         <Controls task={task} refresh={refresh} />
@@ -47,7 +47,7 @@ export function TaskView({ id }) {
       )}
       {result && <ResultView result={result} />}
 
-      <section aria-label="Progress" className="rounded-xl border bg-card shadow-panel p-4">
+      <section aria-label="Progress" className="rounded-xl border border-outline bg-card shadow-panel p-4">
         <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
           <TaskStatus status={task.status} />
           <p aria-live="polite" className="min-w-0 flex-1 basis-60 truncate text-sm text-muted-foreground">{!finished && task.currentAction}</p>
@@ -65,7 +65,7 @@ export function TaskView({ id }) {
         <EventLog events={events} live={!finished} />
       </div>
       {task.prompt !== task.title && (
-        <details className="rounded-xl border bg-card shadow-panel p-4 text-sm">
+        <details className="rounded-xl border border-outline bg-card shadow-panel p-4 text-sm">
           <summary className="cursor-pointer font-bold">Full task description</summary>
           <p className="mt-2 max-w-prose whitespace-pre-wrap">{task.prompt}</p>
         </details>
@@ -76,8 +76,8 @@ export function TaskView({ id }) {
 
 function PlanPanel({ plan }) {
   return (
-    <section className="rounded-xl border bg-card shadow-panel p-4 text-sm">
-      <h2 className="font-bold">Plan</h2>
+    <section className="rounded-xl border border-outline bg-card shadow-panel p-4 text-sm">
+      <h2 className="text-lg font-semibold">Plan</h2>
       <ol className="mt-2 list-decimal space-y-1 pl-5">{plan.steps.map((s) => <li key={s}>{s}</li>)}</ol>
       <h3 className="mt-4 font-bold">Done when</h3>
       <ul className="mt-2 list-disc space-y-1 pl-5">{plan.successCriteria.map((c) => <li key={c}>{c}</li>)}</ul>

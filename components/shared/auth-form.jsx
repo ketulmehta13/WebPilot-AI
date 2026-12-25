@@ -33,12 +33,12 @@ export function AuthForm({ mode }) {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">{title}</h1>
+      <h1 className="text-3xl font-bold">{title}</h1>
       <form method="post" onSubmit={submit} noValidate className="mt-6 space-y-4">
-        {isNew && <Field label="Name" error={errors.name}>{(p) => <Input {...p} {...register("name")} autoComplete="name" className="bg-card" />}</Field>}
-        <Field label="Email" error={errors.email}>{(p) => <Input {...p} {...register("email")} type="email" autoComplete="email" className="bg-card" />}</Field>
+        {isNew && <Field label="Name" error={errors.name}>{(p) => <Input {...p} {...register("name")} autoComplete="name"  />}</Field>}
+        <Field label="Email" error={errors.email}>{(p) => <Input {...p} {...register("email")} type="email" autoComplete="email"  />}</Field>
         <Field label="Password" error={errors.password} hint={isNew ? "At least 10 characters." : undefined}>
-          {(p) => <Input {...p} {...register("password")} type="password" autoComplete={isNew ? "new-password" : "current-password"} className="bg-card" />}
+          {(p) => <Input {...p} {...register("password")} type="password" autoComplete={isNew ? "new-password" : "current-password"}  />}
         </Field>
         {errors.root && <p role="alert" className="text-sm text-destructive">{errors.root.message}</p>}
         <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>{submitLabel}</Button>

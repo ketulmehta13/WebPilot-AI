@@ -23,7 +23,7 @@ const EXAMPLES = [
   { label: "Look up", prompt: "Find the latest stable Python release, its release date and the three biggest changes in it.", startUrl: "https://www.python.org" },
 ];
 
-export function TaskComposer({ autoFocus = true }) {
+export function TaskComposer() {
   const router = useRouter();
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { prompt: "", startUrl: "", allowedDomains: "" } });
   const { register, handleSubmit, setValue, formState: { errors, isSubmitting } } = form;
@@ -38,34 +38,35 @@ export function TaskComposer({ autoFocus = true }) {
     }
   });
 
+  const examples = EXAMPLES.map(({ label, prompt, startUrl = "" }) => (
+    <Button key={label} type="button" variant="outline" size="sm" onClick={() => {
+      setValue("prompt", prompt, { shouldValidate: true });
+      setValue("startUrl", startUrl);
+    }}>{label}</Button>
+  ));
+
   return (
-    <form onSubmit={submit} noValidate className="space-y-5 rounded-xl border bg-card shadow-panel p-5">
-      <Field label="What should be done?" error={errors.prompt}>
-        {(props) => (
-          <Textarea {...props} {...register("prompt")} rows={5} autoFocus={autoFocus} placeholder="Describe the result you want, and the site to use if you have one in mind." className="min-h-32 text-base md:text-base" />
-        )}
-      </Field>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted-foreground">Examples:</span>
-        {EXAMPLES.map(({ label, prompt, startUrl = "" }) => (
-          <Button key={label} type="button" variant="outline" size="sm" onClick={() => {
-            setValue("prompt", prompt, { shouldValidate: true });
-            setValue("startUrl", startUrl);
-          }}>{label}</Button>
-        ))}
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Start page (optional)" error={errors.startUrl} hint="Leave empty to let the agent choose.">
-          {(props) => <Input {...props} {...register("startUrl")} type="url" placeholder="https://example.com" />}
+    <form onSubmit={submit} noValidate>
+      <div className="space-y-4 rounded-xl border border-outline bg-card p-5 shadow-panel">
+        <Field label="What should be done?" error={errors.prompt}>
+          {(props) => (
+            <Textarea {...props} {...register("prompt")} rows={4} autoFocus placeholder="Describe the result you want, and the site to use if you have one in mind." className="min-h-28 text-base md:text-base" />
+          )}
         </Field>
-        <Field label="Only visit these sites (optional)" error={errors.allowedDomains?.root ?? errors.allowedDomains?.[0] ?? errors.allowedDomains} hint="Separate with commas. Empty uses the list from your settings.">
-          {(props) => <Input {...props} {...register("allowedDomains")} placeholder="example.com, docs.example.com" />}
-        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Start page (optional)" error={errors.startUrl} hint="Leave empty to let the agent choose.">
+              {(props) => <Input {...props} {...register("startUrl")} type="url" placeholder="https://example.com" />}
+            </Field>
+            <Field label="Only visit these sites (optional)" error={errors.allowedDomains?.root ?? errors.allowedDomains?.[0] ?? errors.allowedDomains} hint="Separate with commas.">
+              {(props) => <Input {...props} {...register("allowedDomains")} placeholder="example.com, docs.example.com" />}
+            </Field>
+        </div>
+        <div className="flex justify-end">
+          <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Starting…" : "Start task"} <ArrowRight /></Button>
+        </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-prose text-xs text-muted-foreground">The agent asks before it buys, sends, submits or deletes anything, and never fills in passwords or payment details.</p>
-        <Button type="submit" size="lg" disabled={isSubmitting}>{isSubmitting ? "Starting…" : "Start task"} <ArrowRight /></Button>
-      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm"><span className="text-muted-foreground">Try an example:</span>{examples}</div>
+      <p className="mt-4 text-center text-xs text-muted-foreground">The agent asks before it buys, sends, submits or deletes anything.</p>
     </form>
   );
 }

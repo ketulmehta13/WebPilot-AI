@@ -9,7 +9,7 @@ export function BrowserViewport({ taskId, screenshotId, url, title, className })
   const [shown, setShown] = useState(null);
   const [failed, setFailed] = useState(null);
   return (
-    <figure className={cn("overflow-hidden rounded-xl border bg-card shadow-panel", className)}>
+    <figure className={cn("overflow-hidden rounded-xl border border-outline bg-card shadow-panel", className)}>
       <figcaption className="truncate border-b px-3 py-2 font-mono text-xs text-muted-foreground">{url || "No page open"}</figcaption>
       <div className="relative aspect-[8/5] bg-muted">
         {shown && shown !== src && (

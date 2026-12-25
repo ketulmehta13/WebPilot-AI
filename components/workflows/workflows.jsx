@@ -37,7 +37,7 @@ export function Workflows() {
       {data?.items.length > 0 && (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {data.items.map((w) => (
-            <li key={w.id} className="flex flex-col justify-between gap-5 rounded-xl border bg-card p-5 shadow-panel">
+            <li key={w.id} className="flex flex-col justify-between gap-5 rounded-xl border border-outline bg-card p-5 shadow-panel">
               <div className="min-w-0">
                 <p className="font-bold break-words">{w.name}</p>
                 <p className="line-clamp-2 text-sm text-muted-foreground">{w.description || w.promptTemplate}</p>

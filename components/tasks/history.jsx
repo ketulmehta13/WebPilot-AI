@@ -24,9 +24,9 @@ export function TaskHistory({ initialSearch }) {
     <>
       <PageHeader title="History" />
       <div className="mb-4 flex flex-wrap gap-3">
-        <Input type="search" aria-label="Search tasks" placeholder="Search tasks" value={q} maxLength={100} onChange={(e) => { setQ(e.target.value); setPage(1); }} className="max-w-sm flex-1 bg-card" />
+        <Input type="search" aria-label="Search tasks" placeholder="Search tasks" value={q} maxLength={100} onChange={(e) => { setQ(e.target.value); setPage(1); }} className="max-w-sm flex-1" />
         <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1); }}>
-          <SelectTrigger aria-label="Filter by status" className="w-44 bg-card"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Filter by status" className="w-44"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All statuses</SelectItem>
             <SelectItem value="active">In progress</SelectItem>

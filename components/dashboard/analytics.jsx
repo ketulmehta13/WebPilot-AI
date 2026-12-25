@@ -42,9 +42,9 @@ function ChartTip({ active, payload, label }) {
 
 function DailyChart({ title, data, series }) {
   return (
-    <section aria-label={title} className="rounded-xl border bg-card shadow-panel p-4">
+    <section aria-label={title} className="rounded-xl border border-outline bg-card shadow-panel p-4">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-bold">{title}</h2>
+        <h2 className="text-lg font-semibold">{title}</h2>
         {series.length > 1 && (
           <ul className="flex gap-4 text-xs text-muted-foreground">
             {series.map((s) => <li key={s.key} className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: s.color }} />{s.name}</li>)}
@@ -89,7 +89,7 @@ export function Analytics() {
     <>
       <PageHeader title="Analytics" action={
         <Select value={days} onValueChange={setDays}>
-          <SelectTrigger aria-label="Period" className="w-40 bg-card"><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Period" className="w-40"><SelectValue /></SelectTrigger>
           <SelectContent>{["7", "30", "90"].map((d) => <SelectItem key={d} value={d}>Last {d} days</SelectItem>)}</SelectContent>
         </Select>
       } />
@@ -98,7 +98,7 @@ export function Analytics() {
       {data && data.totals.tasks === 0 && !data.daily.length && <Empty title="Nothing to show for this period">Numbers appear once you have run a task.</Empty>}
       {data && (data.totals.tasks > 0 || data.daily.length > 0) && (
         <div className="space-y-6">
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border shadow-panel lg:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-outline bg-border shadow-panel lg:grid-cols-4">
             {[
               ["Tasks", compact(data.totals.tasks)],
               ["Success rate", finished ? `${Math.round((100 * data.totals.completed) / finished)}%` : "–"],
@@ -110,8 +110,8 @@ export function Analytics() {
           </dl>
           <DailyChart title="Finished tasks per day" data={daily} series={TASK_SERIES} />
           <DailyChart title="Tokens per day" data={daily} series={TOKEN_SERIES} />
-          <section className="rounded-xl border bg-card shadow-panel p-4">
-            <h2 className="mb-2 font-bold">Work by agent</h2>
+          <section className="rounded-xl border border-outline bg-card shadow-panel p-4">
+            <h2 className="mb-3 text-lg font-semibold">Work by agent</h2>
             <Table>
               <TableHeader><TableRow><TableHead>Agent</TableHead><TableHead className="text-right">Runs</TableHead><TableHead className="text-right">Tokens</TableHead><TableHead className="text-right">Average time</TableHead></TableRow></TableHeader>
               <TableBody>

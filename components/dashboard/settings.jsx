@@ -35,8 +35,8 @@ export function SettingsPage() {
 
 function Panel({ title, description, children }) {
   return (
-    <section className="rounded-xl border bg-card shadow-panel p-5">
-      <h2 className="font-bold">{title}</h2>
+    <section className="rounded-xl border border-outline bg-card shadow-panel p-5">
+      <h2 className="text-lg font-semibold">{title}</h2>
       <p className="mt-1 mb-4 text-sm text-muted-foreground">{description}</p>
       {children}
     </section>
