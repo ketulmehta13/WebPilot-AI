@@ -55,7 +55,7 @@ function useTypedPlaceholder(ref) {
   }, [ref]);
 }
 
-export function TaskComposer({ compact = false }) {
+export function TaskComposer() {
   const router = useRouter();
   const id = useId();
   const box = useRef(null);
@@ -90,9 +90,9 @@ export function TaskComposer({ compact = false }) {
         <label htmlFor={id} className="sr-only">What should be done?</label>
         <Textarea
           {...prompt} id={id} ref={(node) => { registerPrompt(node); box.current = node; }}
-          rows={compact ? 3 : 4} autoFocus={!compact} placeholder="Describe the result you want"
+          rows={4} autoFocus placeholder="Describe the result you want"
           aria-invalid={errors.prompt ? true : undefined} aria-describedby={errors.prompt ? `${id}-error` : undefined}
-          className={cn("resize-none border-0 bg-transparent px-3 py-2 text-base focus-visible:ring-0 md:text-base dark:bg-transparent", compact ? "min-h-24" : "min-h-32")}
+          className="min-h-32 resize-none border-0 bg-transparent px-3 py-2 text-base focus-visible:ring-0 md:text-base dark:bg-transparent"
         />
         {errors.prompt && <p id={`${id}-error`} role="alert" className="px-3 pb-2 text-[13px] text-destructive-text">{errors.prompt.message}</p>}
         {expanded && (
@@ -114,12 +114,12 @@ export function TaskComposer({ compact = false }) {
           </Button>
         </div>
       </div>
-      <div className={cn("mt-4 flex flex-wrap items-center gap-2", !compact && "justify-center")}>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
         {EXAMPLES.map((example) => (
           <Button key={example.label} type="button" variant="outline" size="sm" className="rounded-full font-normal" onClick={() => fillExample(example)}>{example.label}</Button>
         ))}
       </div>
-      <p className={cn("mt-4 text-xs text-muted-foreground", !compact && "text-center")}>The agent asks before it buys, sends, submits or deletes anything.</p>
+      <p className="mt-4 text-center text-xs text-muted-foreground">The agent asks before it buys, sends, submits or deletes anything.</p>
     </form>
   );
 }

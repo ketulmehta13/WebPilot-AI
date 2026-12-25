@@ -15,7 +15,7 @@ test.describe("overview", () => {
   test("lists the latest finished tasks and links to the history", async ({ page }) => {
     await open(page, "overview");
     const recent = page.locator("section", { has: page.getByRole("heading", { name: "Recently finished" }) });
-    await expect(recent.getByRole("listitem")).toHaveCount(6);
+    await expect(recent.getByRole("listitem")).toHaveCount(8);
     for (const [i, [title, status]] of [["Compare bike prices 1", "Completed"], ["Collect museum hours 2", "Failed"], ["Look up train times 3", "Cancelled"]].entries()) {
       await expect(recent.getByRole("listitem").nth(i)).toContainText(title);
       await expect(recent.getByRole("listitem").nth(i)).toContainText(status);
@@ -23,12 +23,31 @@ test.describe("overview", () => {
     await page.getByRole("link", { name: "See all" }).click();
     await expect(page).toHaveURL("/dashboard/history");
   });
+  test("shows what waits and what runs, and has no composer", async ({ page, account }) => {
+    await open(page, "overview");
+    const waiting = page.getByRole("region", { name: "Needs your approval" });
+    await expect(waiting.getByRole("listitem")).toHaveCount(1);
+    const running = page.getByRole("region", { name: "Running now" });
+    await expect(running.locator(".dot-running")).toBeVisible();
+    await expect(running).toContainText("Reading the page");
+    await expect(page.locator(".composer, textarea")).toHaveCount(0);
+    await expect(page.getByText("A task needs your approval.")).toHaveCount(0);
+    await waiting.getByRole("link", { name: /Review/ }).click();
+    await expect(page).toHaveURL(`/dashboard/tasks/${account.waiting}`);
+  });
+  test("New task opens the composer, ready to type", async ({ page }) => {
+    await open(page, "overview");
+    await page.getByRole("main").getByRole("link", { name: "New task" }).click();
+    await expect(page).toHaveURL("/dashboard/command");
+    await expect(page.getByLabel("What should be done?")).toBeFocused();
+  });
   test.describe("new user", () => {
     test.use({ seed: "empty" });
     test("shows what will be listed", async ({ page }) => {
       await open(page, "overview-empty");
       await expect(page.getByText("No tasks yet")).toBeVisible();
-      await expect(page.getByRole("link", { name: "See all" })).toHaveCount(0);
+      await expect(page.getByRole("main").getByRole("region")).toHaveCount(0);
+      await expect(page.getByRole("main").getByRole("link", { name: "New task" })).toHaveCount(1);
     });
   });
 });

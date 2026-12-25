@@ -124,7 +124,7 @@ function ApprovalBanner() {
   const pathname = usePathname();
   const { data } = useResource("/approvals", { interval: 15_000, version: latest });
   const elsewhere = data?.filter((a) => pathname !== `/dashboard/tasks/${a.taskId}`) ?? [];
-  if (!elsewhere.length) return null;
+  if (!elsewhere.length || pathname === "/dashboard") return null; // the overview lists them itself
   return (
     <div role="status" className="panel animate-fade-up mb-6 flex items-center gap-3 px-5 py-3 text-sm">
       <Hand className="size-4 shrink-0 text-warning-text" aria-hidden="true" />

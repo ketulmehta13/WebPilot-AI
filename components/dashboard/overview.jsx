@@ -1,10 +1,12 @@
 "use client";
 
+import { Hand, ListChecks, Plus } from "lucide-react";
 import Link from "next/link";
 import { Empty, LoadError, PageHeader, Rows } from "@/components/shared/states";
 import { StatCards } from "@/components/shared/stat-cards";
-import { TaskComposer } from "@/components/tasks/composer";
+import { TaskStatus } from "@/components/tasks/status";
 import { TaskList } from "@/components/tasks/task-list";
+import { Button } from "@/components/ui/button";
 import { useResource } from "@/hooks/use-resource";
 import { isTerminal } from "@/lib/constants";
 import { useLiveStore } from "@/store/live";
@@ -16,30 +18,79 @@ function Numbers({ version }) {
   return <StatCards totals={data?.totals} days={30} />;
 }
 
+function Section({ title, action, children }) {
+  return (
+    <section aria-label={title}>
+      <div className="mb-3 flex items-baseline justify-between"><h2 className="text-section">{title}</h2>{action}</div>
+      {children}
+    </section>
+  );
+}
+
+function Waiting({ tasks }) {
+  return (
+    <ul className="panel divide-y">
+      {tasks.map((task) => (
+        <li key={task.id} className="flex items-center gap-4 px-5 py-3.5">
+          <Hand className="size-4 shrink-0 text-warning-text" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">{task.title}</span>
+            {task.currentAction && <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{task.currentAction}</span>}
+          </span>
+          <Button asChild size="sm" variant="secondary"><Link href={`/dashboard/tasks/${task.id}`}>Review<span className="sr-only">: {task.title}</span></Link></Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Running({ tasks }) {
+  return (
+    <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {tasks.map((task) => (
+        <li key={task.id}>
+          <Link href={`/dashboard/tasks/${task.id}`} className="panel card-hover block p-5">
+            <TaskStatus status={task.status} />
+            <span className="mt-3 block truncate text-sm font-medium">{task.title}</span>
+            <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{task.currentAction ?? "Waiting to start"}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What is going on right now. Tasks are started on the New task page. */
 export function Overview() {
   const latest = useLiveStore((s) => s.latest);
-  const { data, error, reload } = useResource("/tasks?limit=10", { version: latest, interval: 10_000 });
-  const active = data?.items.filter((t) => !isTerminal(t.status)) ?? [];
-  const recent = data?.items.filter((t) => isTerminal(t.status)).slice(0, 6) ?? [];
+  const options = { version: latest, interval: 10_000 };
+  const { data, error, reload } = useResource("/tasks?limit=20", options);
+  const { data: open } = useResource("/tasks?status=active&limit=20", options);
+  const waiting = open?.items.filter((t) => t.status === "awaiting_approval") ?? [];
+  const running = open?.items.filter((t) => t.status !== "awaiting_approval") ?? [];
+  const recent = data?.items.filter((t) => isTerminal(t.status)).slice(0, 8) ?? [];
+  const start = <Button asChild><Link href="/dashboard/command"><Plus />New task</Link></Button>;
 
+  if (data?.total === 0) {
+    return (
+      <div className="stagger space-y-6">
+        <PageHeader title="Overview" />
+        <Empty title="No tasks yet" icon={ListChecks} action={start} className="py-20">Describe something you would otherwise look up or click through yourself, and follow along while the agent does it.</Empty>
+      </div>
+    );
+  }
   return (
     <div className="stagger space-y-6">
-      <PageHeader title="Overview" />
+      <PageHeader title="Overview" action={start} />
+      {waiting.length > 0 && <Section title="Needs your approval"><Waiting tasks={waiting} /></Section>}
+      {running.length > 0 && <Section title="Running now"><Running tasks={running} /></Section>}
       <Numbers version={recent[0]?.id} />
-      {active.length > 0 && <section><h2 className="mb-3 text-section">In progress</h2><TaskList tasks={active} /></section>}
-      <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
-        <section className="min-w-0"><h2 className="mb-3 text-section">New task</h2><TaskComposer compact /></section>
-        <section className="min-w-0">
-          <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-section">Recently finished</h2>
-            {recent.length > 0 && <Link href="/dashboard/history" className="text-[13px] link">See all</Link>}
-          </div>
-          {error && <LoadError error={error} onRetry={reload} />}
-          {!data && !error && <Rows count={3} />}
-          {recent.length > 0 && <TaskList tasks={recent} />}
-          {data && !recent.length && <Empty title={active.length ? "Nothing finished yet" : "No tasks yet"} className="py-8">Finished tasks and their reports are listed here.</Empty>}
-        </section>
-      </div>
+      <Section title="Recently finished" action={recent.length > 0 && <Link href="/dashboard/history" className="link text-[13px]">See all</Link>}>
+        {error && <LoadError error={error} onRetry={reload} />}
+        {!data && !error && <Rows />}
+        {recent.length > 0 && <TaskList tasks={recent} />}
+        {data && !recent.length && <Empty title="Nothing finished yet" className="py-8">Finished tasks and their reports are listed here.</Empty>}
+      </Section>
     </div>
   );
 }

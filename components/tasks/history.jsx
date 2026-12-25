@@ -43,7 +43,7 @@ export function TaskHistory({ initialSearch }) {
       </div>
       {error && <LoadError error={error} onRetry={reload} />}
       {!data && loading && <Rows count={6} />}
-      {data && (data.items.length ? <TaskList tasks={data.items} wide /> : (
+      {data && (data.items.length ? <TaskList tasks={data.items} /> : (
         filtered
           ? <Empty title="No matching tasks" icon={Search}>Try another search or status.</Empty>
           : <Empty title="No tasks yet" icon={History} action={<Button asChild><Link href="/dashboard/command">Start your first task</Link></Button>}>Every task you run is kept here with its report.</Empty>
