@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { DateTime } from "@/components/shared/date-time";
 import { summarizeChanges } from "@/lib/diff";
-import { dateTime } from "@/lib/format";
 
 function RowList({ title, rows }) {
   if (!rows.length) return null;
@@ -17,9 +17,9 @@ export function ChangesView({ changes }) {
   const { added, removed, changed, since, taskId } = changes;
   return (
     <section aria-label="Changes" className="panel p-5 text-sm sm:p-6">
-      <h2 className="text-[17px] font-semibold">Since the last run: {summarizeChanges(changes)}</h2>
+      <h2 className="text-section">Since the last run: {summarizeChanges(changes)}</h2>
       <p className="mt-1 text-muted-foreground">
-        Compared with <Link href={`/dashboard/tasks/${taskId}`} className="text-link underline underline-offset-2">{dateTime(since)}</Link>
+        Compared with <Link href={`/dashboard/tasks/${taskId}`} className="text-link underline underline-offset-2"><DateTime value={since} /></Link>
       </p>
       {added.length + removed.length + changed.length > 0 && (
         <div className="mt-4 max-h-96 space-y-4 overflow-auto">

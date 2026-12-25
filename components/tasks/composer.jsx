@@ -96,7 +96,7 @@ export function TaskComposer({ compact = false }) {
         />
         {errors.prompt && <p id={`${id}-error`} role="alert" className="px-3 pb-2 text-[13px] text-destructive-text">{errors.prompt.message}</p>}
         {expanded && (
-          <div className="animate-fade-up grid gap-4 border-t px-3 py-4 sm:grid-cols-2">
+          <div className="animate-fade-up grid gap-4 border-t px-3 py-4 lg:grid-cols-2">
             <Field label="Start page (optional)" error={errors.startUrl} hint="Leave empty to let the agent choose.">
               {(props) => <Input {...props} {...register("startUrl")} type="url" placeholder="https://example.com" />}
             </Field>

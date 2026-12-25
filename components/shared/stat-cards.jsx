@@ -24,13 +24,13 @@ export function StatCards({ totals, days }) {
     { icon: Coins, label: "Tokens used", value: totals && <Count to={tokens} separator="," format={tokens >= 10_000 ? "compact" : "standard"} />, caption: "read and written by the AI" },
   ];
   return (
-    <dl aria-label={`Last ${days} days`} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <dl aria-label={`Last ${days} days`} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map(({ icon: Icon, label, value, caption }) => (
-        <div key={label} className="panel p-4 sm:p-5">
+        <div key={label} className="panel p-5">
           <dt className="flex items-center gap-2 text-[13px] text-muted-foreground"><Icon className="size-4 shrink-0 text-link" aria-hidden="true" />{label}</dt>
           {totals ? (
             <>
-              <dd className="mt-3 text-2xl font-semibold tracking-tight tabular-nums sm:text-[28px] sm:leading-9">{value}</dd>
+              <dd className="mt-3 text-[28px] leading-9 font-semibold tracking-tight tabular-nums">{value}</dd>
               <dd className="mt-1 text-xs text-muted-foreground">{caption}</dd>
             </>
           ) : (

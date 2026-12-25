@@ -1,11 +1,13 @@
 "use client";
 
-import { Ban, Pause, Play, RotateCw, Trash2 } from "lucide-react";
+import { Ban, Pause, Play, Plus, RotateCw, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { RouteLine } from "@/components/agents/route-line";
 import { BrowserViewport } from "@/components/browser/viewport";
+import { DateTime } from "@/components/shared/date-time";
 import { LoadError } from "@/components/shared/states";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,7 +15,6 @@ import { Progress } from "@/components/ui/progress";
 import { useTask } from "@/hooks/use-task";
 import { api } from "@/lib/api";
 import { isTerminal } from "@/lib/constants";
-import { dateTime } from "@/lib/format";
 import { submitOnce } from "@/lib/idempotency";
 import { ApprovalCard } from "./approval-card";
 import { ChangesView } from "./changes-view";
@@ -43,8 +44,8 @@ export function TaskView({ id }) {
     <div className="stagger space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 basis-80">
-          <h1 className="text-[28px] leading-tight font-semibold break-words">{task.title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Created {dateTime(task.createdAt)}</p>
+          <h1 className="text-title break-words">{task.title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Created <DateTime value={task.createdAt} /></p>
         </div>
         <Controls task={task} refresh={refresh} />
       </header>
@@ -106,7 +107,7 @@ function Loading() {
 function PlanPanel({ plan }) {
   return (
     <section className="panel p-5 text-sm">
-      <h2 className="text-[17px] font-semibold">Plan</h2>
+      <h2 className="text-section">Plan</h2>
       <ol className="mt-2 list-decimal space-y-1 pl-5">{plan.steps.map((s) => <li key={s}>{s}</li>)}</ol>
       <h3 className="mt-4 font-semibold">Done when</h3>
       <ul className="mt-2 list-disc space-y-1 pl-5">{plan.successCriteria.map((c) => <li key={c}>{c}</li>)}</ul>
@@ -153,8 +154,9 @@ function Controls({ task, refresh }) {
   if (isTerminal(task.status)) {
     return (
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy} onClick={rerun}><RotateCw />Run again</Button>
-        <Button variant="outline" onClick={remove}><Trash2 />Delete</Button>
+        <Button asChild><Link href="/dashboard/command"><Plus />New task</Link></Button>
+        <Button variant="secondary" disabled={busy} onClick={rerun}><RotateCw />Run again</Button>
+        <Button variant="ghost" onClick={remove}><Trash2 />Delete</Button>
       </div>
     );
   }

@@ -4,6 +4,7 @@ import { CalendarClock, Pencil, Play, Plus, Repeat, Trash2 } from "lucide-react"
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { DateTime } from "@/components/shared/date-time";
 import { Field } from "@/components/shared/field";
 import { Empty, LoadError, PageHeader, Pager, Cards } from "@/components/shared/states";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { useResource } from "@/hooks/use-resource";
 import { api } from "@/lib/api";
-import { dateTime } from "@/lib/format";
 import { submitOnce } from "@/lib/idempotency";
 import { describeSchedule } from "@/lib/schedule";
 import { ScheduleForm } from "./schedule-form";
@@ -46,11 +46,11 @@ export function Workflows() {
                   <h2 className="min-w-0 text-base font-semibold break-words">{w.name}</h2>
                 </div>
                 <p className="line-clamp-2 text-sm text-muted-foreground">{w.description || w.promptTemplate}</p>
-                <p className="mt-2 text-xs text-muted-foreground">{w.runCount ? `Run ${w.runCount} ${w.runCount === 1 ? "time" : "times"}, last ${dateTime(w.lastRunAt)}` : "Not run yet"}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{w.runCount ? <>Run {w.runCount} {w.runCount === 1 ? "time" : "times"}, last <DateTime value={w.lastRunAt} /></> : "Not run yet"}</p>
                 {w.schedule && (
                   <p className="mt-3 text-sm">
                     <CalendarClock className="mr-1.5 inline size-4 text-link" aria-hidden="true" />{describeSchedule(w.schedule)}
-                    <span className="block text-xs text-muted-foreground">Next: {dateTime(w.schedule.nextRunAt)}</span>
+                    <span className="block text-xs text-muted-foreground">Next: <DateTime value={w.schedule.nextRunAt} /></span>
                   </p>
                 )}
                 {w.schedule?.lastError && <p className="mt-1 text-xs text-warning-text">{w.schedule.lastError}</p>}
@@ -67,7 +67,7 @@ export function Workflows() {
       )}
       {data && <Pager page={data.page} pages={data.pages} onPage={setPage} />}
       <Dialog open={!!dialog} onOpenChange={(open) => !open && close()}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogContent>
           {dialog?.type === "edit" && (
             <>
               <DialogHeader><DialogTitle>{dialog.workflow ? "Edit workflow" : "New workflow"}</DialogTitle><DialogDescription className="sr-only">Workflow details</DialogDescription></DialogHeader>
@@ -109,7 +109,7 @@ function RunForm({ workflow }) {
           {(p) => <Input {...p} name={v.name} defaultValue={v.defaultValue} maxLength={500} />}
         </Field>
       ))}
-      <div className="flex justify-end"><Button type="submit" disabled={busy}><Play />Start task</Button></div>
+      <div className="flex justify-end"><Button type="submit" disabled={busy}><Play />Run workflow</Button></div>
     </form>
   );
 }

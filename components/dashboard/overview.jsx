@@ -26,13 +26,13 @@ export function Overview() {
     <div className="stagger space-y-6">
       <PageHeader title="Overview" />
       <Numbers version={recent[0]?.id} />
-      {active.length > 0 && <section><h2 className="mb-3 text-[17px] font-semibold">In progress</h2><TaskList tasks={active} /></section>}
-      <div className="grid items-start gap-6 xl:grid-cols-[3fr_2fr]">
-        <section className="min-w-0"><h2 className="mb-3 text-[17px] font-semibold">Start a new task</h2><TaskComposer compact /></section>
+      {active.length > 0 && <section><h2 className="mb-3 text-section">In progress</h2><TaskList tasks={active} /></section>}
+      <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
+        <section className="min-w-0"><h2 className="mb-3 text-section">New task</h2><TaskComposer compact /></section>
         <section className="min-w-0">
           <div className="mb-3 flex items-baseline justify-between">
-            <h2 className="text-[17px] font-semibold">Recently finished</h2>
-            {recent.length > 0 && <Link href="/dashboard/history" className="text-[13px] text-link underline-offset-4 hover:underline">See all</Link>}
+            <h2 className="text-section">Recently finished</h2>
+            {recent.length > 0 && <Link href="/dashboard/history" className="text-[13px] link">See all</Link>}
           </div>
           {error && <LoadError error={error} onRetry={reload} />}
           {!data && !error && <Rows count={3} />}

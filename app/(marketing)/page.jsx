@@ -12,7 +12,7 @@ const POINTS = [
 
 export default function Home() {
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-8">
+    <div className="mx-auto max-w-6xl px-4 md:px-6 xl:px-8">
       <header className="flex items-center justify-between py-5">
         <Logo />
         <div className="flex items-center gap-1">
@@ -23,7 +23,7 @@ export default function Home() {
       <main>
         <section className="grid items-center gap-10 py-12 lg:grid-cols-[5fr_6fr] lg:py-20">
           <div>
-            <h1 className="text-4xl leading-tight font-semibold sm:text-5xl">Give it a destination. It flies the browser.</h1>
+            <h1 className="text-[clamp(2.1rem,1.4rem+2.8vw,3.25rem)] leading-tight font-semibold">Give it a destination. It flies the browser.</h1>
             <p className="mt-5 max-w-prose bg-background/85 text-lg text-muted-foreground shadow-[0_0_12px_8px] shadow-background/85">Describe a task on the web in plain language. WebPilot opens a real browser, does the clicking and reading, and brings back a checked report.</p>
             <Button asChild size="lg" className="mt-8"><Link href="/register">Create an account</Link></Button>
           </div>

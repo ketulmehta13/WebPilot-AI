@@ -64,7 +64,7 @@ export function PageHeader({ title, children, action }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-3xl font-semibold">{title}</h1>
+        <h1 className="text-title">{title}</h1>
         {children && <p className="mt-1.5 max-w-prose text-sm text-muted-foreground">{children}</p>}
       </div>
       {action}

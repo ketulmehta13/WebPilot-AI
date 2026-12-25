@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { DateTime } from "@/components/shared/date-time";
 import { Field } from "@/components/shared/field";
 import { LoadError, PageHeader, Rows } from "@/components/shared/states";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useResource } from "@/hooks/use-resource";
 import { api, applyFieldErrors } from "@/lib/api";
 import { APPROVAL_MODES, PROVIDERS } from "@/lib/constants";
-import { dateTime, deviceName } from "@/lib/format";
+import { deviceName } from "@/lib/format";
 import { changePasswordSchema } from "@/lib/validations/auth";
 import { domainsText } from "@/lib/validations/common";
 
@@ -46,7 +47,7 @@ function Panel({ title, description, children }) {
   return (
     <section aria-label={title} className="grid gap-x-8 gap-y-3 xl:grid-cols-[15rem_minmax(0,1fr)]">
       <div>
-        <h2 className="text-[17px] font-semibold">{title}</h2>
+        <h2 className="text-section">{title}</h2>
         <p className="mt-1 text-[13px] break-words text-muted-foreground">{description}</p>
       </div>
       <div className="panel p-5 sm:p-6">{children}</div>
@@ -94,13 +95,13 @@ function Preferences({ user }) {
   return (
     <form onSubmit={submit} noValidate className="space-y-8">
       <Panel title="Profile" description="Your name as shown in the app and in emails.">
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2">
           <Field label="Name" error={errors.name}>{(props) => <Input {...props} {...register("name")} autoComplete="name" />}</Field>
           <Field label="Email" hint="The address you sign in with.">{(props) => <Input {...props} value={user.email} readOnly className="text-muted-foreground" />}</Field>
         </div>
       </Panel>
       <Panel title="Task defaults" description="Changes apply to tasks you start from now on.">
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2">
           <Field label="Only allow these sites" error={firstError(errors.allowedDomains)} hint="Separate with commas; subdomains are included. Empty allows every public site.">{(props) => <Textarea {...props} {...register("allowedDomains")} rows={2} />}</Field>
           <Field label="Never visit these sites" error={firstError(errors.blockedDomains)} hint="Separate with commas; subdomains are included.">{(props) => <Textarea {...props} {...register("blockedDomains")} rows={2} />}</Field>
           <Field label="Step limit per task" error={errors.maxSteps} hint="Between 5 and 60. A task stops when it reaches the limit.">{(props) => <Input {...props} {...register("maxSteps")} type="number" min={5} max={60} />}</Field>
@@ -113,7 +114,7 @@ function Preferences({ user }) {
         <Field label="Provider" error={errors.provider} hint="The engine needs a key for the provider you choose.">{(props) => <Choice {...props} control={control} name="provider" labels={PROVIDER_LABELS} />}</Field>
       </Panel>
       {(isDirty || isSubmitting) && (
-        <div className="animate-rise-up sticky bottom-4 z-10 flex flex-wrap items-center gap-2 rounded-2xl bg-popover px-4 py-3 shadow-float">
+        <div className="animate-rise-up sticky bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center gap-2 rounded-2xl bg-popover px-4 py-3 shadow-float">
           <p role="status" className="flex-1 text-sm font-medium">Unsaved changes</p>
           <Button type="button" variant="ghost" onClick={() => reset()}>Discard</Button>
           <Button type="submit" disabled={isSubmitting}>Save settings</Button>
@@ -134,7 +135,7 @@ function Emails({ user, onChange }) {
           <Button size="sm" variant="outline" disabled={sent} onClick={() => act(api("/user/verification", { method: "POST" }), () => setSent(true))}>Send link</Button>
         </div>
       )}
-      <label className="flex items-center justify-between gap-4 text-sm">
+      <label className="flex min-h-11 items-center justify-between gap-4 text-sm">
         <span>Email me when a scheduled task needs approval or ends</span>
         <Switch checked={user.preferences.emailNotifications} onCheckedChange={(emailNotifications) => act(api("/user", { method: "PATCH", body: { preferences: { emailNotifications } } }), onChange)} />
       </label>
@@ -194,7 +195,7 @@ function Password() {
   return (
     <Panel title="Password" description="Changing it signs you out everywhere else.">
       <form onSubmit={submit} noValidate className="space-y-4">
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-5 lg:grid-cols-2">
         <Field label="Current password" error={errors.currentPassword}>{(props) => <Input {...props} {...register("currentPassword")} type="password" autoComplete="current-password" />}</Field>
         <Field label="New password" error={errors.newPassword} hint="At least 10 characters.">{(props) => <Input {...props} {...register("newPassword")} type="password" autoComplete="new-password" />}</Field>
         </div>
@@ -213,7 +214,7 @@ function Devices() {
       <ul className="divide-y rounded-xl shadow-hairline">
         {data?.map((s) => (
           <li key={s.id} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 text-sm">
-            <span><span className="font-medium">{deviceName(s.userAgent)}</span><span className="block text-xs text-muted-foreground">Signed in {dateTime(s.signedInAt)}</span></span>
+            <span><span className="font-medium">{deviceName(s.userAgent)}</span><span className="block text-xs text-muted-foreground">Signed in <DateTime value={s.signedInAt} /></span></span>
             {s.current ? <span className="text-xs text-muted-foreground">This device</span> : <Button size="sm" variant="outline" onClick={() => signOut(`/${s.id}`)}>Sign out</Button>}
           </li>
         ))}

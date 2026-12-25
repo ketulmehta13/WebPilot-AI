@@ -49,7 +49,7 @@ export function ScheduleForm({ workflow, onSaved }) {
         <div className="flex flex-wrap gap-1.5">
           {WEEK.map((day) => (
             <button key={day} type="button" aria-pressed={days.includes(day)} onClick={() => toggle(day)}
-              className={cn("h-10 min-w-11 rounded-xl border px-2 text-sm font-medium", days.includes(day) ? "border-primary-fill bg-primary-fill text-primary-foreground" : "border-input bg-card hover:bg-accent")}>
+              className={cn("h-10 min-w-11 pointer-coarse:h-11 rounded-xl border px-2 text-sm font-medium", days.includes(day) ? "border-primary-fill bg-primary-fill text-primary-foreground" : "border-input bg-card hover:bg-accent")}>
               {WEEKDAYS[day]}
             </button>
           ))}

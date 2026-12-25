@@ -21,7 +21,7 @@ export function PasswordInput(props) {
   return (
     <IconInput icon={Lock} {...props} type={visible ? "text" : "password"} className="pr-11">
       <button type="button" aria-label={visible ? "Hide characters" : "Show characters"} onClick={() => setVisible(!visible)}
-        className="absolute top-1/2 right-1 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:text-foreground">
+        className="absolute top-1/2 right-1 grid size-9 pointer-coarse:right-0 pointer-coarse:size-11 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:text-foreground">
         <Icon className="size-4" aria-hidden="true" />
       </button>
     </IconInput>

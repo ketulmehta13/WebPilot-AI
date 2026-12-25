@@ -1,7 +1,6 @@
 "use client";
 
 import { ChartColumn, Table2 } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Empty, LoadError, PageHeader } from "@/components/shared/states";
@@ -50,7 +49,7 @@ function DailyChart({ title, data, series }) {
   return (
     <section aria-label={title} className="panel min-w-0 p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[17px] font-semibold">{title}</h2>
+        <h2 className="text-section">{title}</h2>
         {(
           <ul className="flex gap-4 text-xs text-muted-foreground">
             {series.map((s) => <li key={s.key} className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: s.color }} />{s.name}</li>)}
@@ -100,7 +99,7 @@ export function Analytics() {
       } />
       {error && <LoadError error={error} onRetry={reload} />}
       {!data && !error && <><StatCards days={days} /><div className="grid gap-6 xl:grid-cols-2">{[0, 1].map((i) => <div key={i} className="panel space-y-4 p-5"><Skeleton className="h-5 w-40" /><Skeleton className="h-56 w-full" /></div>)}</div></>}
-      {data && data.totals.tasks === 0 && !data.daily.length && <Empty title="Nothing to show for this period" icon={ChartColumn} action={<Button asChild><Link href="/dashboard/command">Start a task</Link></Button>}>Numbers appear once you have run a task.</Empty>}
+      {data && data.totals.tasks === 0 && !data.daily.length && <Empty title="Nothing to show for this period" icon={ChartColumn}>Numbers appear once you have run a task.</Empty>}
       {data && (data.totals.tasks > 0 || data.daily.length > 0) && (
         <div className="space-y-6">
           <StatCards totals={data.totals} days={data.days} />
@@ -109,7 +108,7 @@ export function Analytics() {
             <DailyChart title="Tokens per day" data={daily} series={TOKEN_SERIES} />
           </div>
           <section className="panel p-5">
-            <h2 className="mb-3 text-[17px] font-semibold">Work by agent</h2>
+            <h2 className="mb-3 text-section">Work by agent</h2>
             <Table>
               <TableHeader><TableRow><TableHead>Agent</TableHead><TableHead className="text-right">Runs</TableHead><TableHead className="text-right">Tokens</TableHead><TableHead className="text-right">Average time</TableHead></TableRow></TableHeader>
               <TableBody>

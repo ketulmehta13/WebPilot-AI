@@ -30,7 +30,7 @@ export function ResultView({ result }) {
       {rows.length > 0 && (
         <div>
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-[17px] font-semibold">Collected data ({rows.length})</h2>
+            <h2 className="text-section">Collected data ({rows.length})</h2>
             <Button variant="outline" size="sm" onClick={() => download(result)}><Download />Download CSV</Button>
           </div>
           <div className="max-h-[28rem] overflow-auto rounded-xl shadow-hairline">
@@ -60,7 +60,7 @@ export function ResultView({ result }) {
       </div>
       {sources.length > 0 && (
         <div className="text-sm">
-          <h2 className="text-[17px] font-semibold">Pages used</h2>
+          <h2 className="text-section">Pages used</h2>
           <ul className="mt-1 space-y-1">{sources.map((s) => <li key={s.url}><External href={s.url}>{s.title}</External></li>)}</ul>
         </div>
       )}

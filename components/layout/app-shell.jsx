@@ -40,23 +40,23 @@ function crumbsFor(pathname) {
   return [{ label: "Settings" }];
 }
 
-/** `rail`: only icons between 768 and 1024 px. The drawer on phones always shows the labels. */
+/** `rail`: only icons between 768 and 1279 px. The drawer on phones always shows the labels. */
 function Sidebar({ user, rail, onNavigate }) {
   const pathname = usePathname();
-  const label = rail && "max-lg:sr-only";
+  const label = rail && "max-xl:sr-only";
   const item = ({ href, label: text, icon: Icon }) => {
     const active = isActive(pathname, href);
     return (
       <Link key={href} href={href} onClick={onNavigate} title={rail ? text : undefined} aria-current={active ? "page" : undefined}
-        className={cn("relative flex min-h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150", rail && "max-lg:justify-center max-lg:px-0",
+        className={cn("relative flex min-h-9 pointer-coarse:min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150", rail && "max-xl:justify-center max-xl:px-0",
           active ? "bg-sidebar-active text-sidebar-active-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-primary" : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground")}>
         <Icon className="size-4 shrink-0" aria-hidden="true" /><span className={cn(label)}>{text}</span>
       </Link>
     );
   };
   return (
-    <div className="flex min-h-full flex-1 flex-col">
-      <Link href="/dashboard" onClick={onNavigate} className={cn("mb-6 px-2", rail && "max-lg:mx-auto max-lg:px-0")}><Logo textClassName={cn(label)} /></Link>
+    <div className="flex min-h-full min-w-0 flex-1 flex-col">
+      <Link href="/dashboard" onClick={onNavigate} className={cn("mb-6 px-2", rail && "max-xl:mx-auto max-xl:px-0")}><Logo textClassName={cn(label)} /></Link>
       <nav aria-label="Main" className="flex flex-1 flex-col gap-6">
         {GROUPS.map(({ title, items }) => (
           <div key={title} className="space-y-0.5">
@@ -67,7 +67,7 @@ function Sidebar({ user, rail, onNavigate }) {
         <div className="mt-auto">{item(SETTINGS)}</div>
       </nav>
       <Link href="/dashboard/settings" onClick={onNavigate} title={rail ? user.name : undefined}
-        className={cn("mt-3 flex items-center gap-3 rounded-xl p-2 shadow-hairline transition-colors hover:bg-secondary/70", rail && "max-lg:mx-auto max-lg:shadow-none")}>
+        className={cn("mt-3 flex items-center gap-3 rounded-xl p-2 shadow-hairline transition-colors hover:bg-secondary/70", rail && "max-xl:mx-auto max-xl:shadow-none")}>
         <Avatar name={user.name} />
         <span className={cn("min-w-0", label)}>
           <span className="block truncate text-sm font-medium">{user.name}</span>
@@ -80,7 +80,7 @@ function Sidebar({ user, rail, onNavigate }) {
 
 function TopBar({ user }) {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
+  const [openOn, setOpenOn] = useState(null); // the page the drawer was opened on: it closes when the page changes
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const read = () => setScrolled(window.scrollY > 8);
@@ -91,13 +91,13 @@ function TopBar({ user }) {
   const crumbs = crumbsFor(pathname);
 
   return (
-    <header className={cn("sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 transition-colors duration-200 sm:px-6 lg:px-8", scrolled ? "bg-background/75 backdrop-blur-xl" : "border-transparent")}>
-      <Sheet open={open} onOpenChange={setOpen}>
+    <header className={cn("sticky top-0 z-20 flex h-14 items-center gap-2 border-b px-4 transition-colors duration-200 md:px-6 xl:px-8", scrolled ? "bg-background/75 backdrop-blur-xl" : "border-transparent")}>
+      <Sheet open={openOn === pathname} onOpenChange={(open) => setOpenOn(open ? pathname : null)}>
         <SheetTrigger asChild><Button variant="ghost" size="icon" className="-ml-2 md:hidden" aria-label="Open menu"><Menu /></Button></SheetTrigger>
         <SheetContent side="left" className="overflow-y-auto p-4">
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SheetDescription className="sr-only">Main navigation</SheetDescription>
-          <Sidebar user={user} onNavigate={() => setOpen(false)} />
+          <Sidebar user={user} onNavigate={() => setOpenOn(null)} />
         </SheetContent>
       </Sheet>
       <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
@@ -113,10 +113,7 @@ function TopBar({ user }) {
           })}
         </ol>
       </nav>
-      <ThemeToggle />
-      {pathname !== "/dashboard/command" && (
-        <Button asChild size="sm" className="h-9"><Link href="/dashboard/command" aria-label="New task"><Plus /><span className="max-sm:hidden">New task</span></Link></Button>
-      )}
+      <ThemeToggle className="max-md:hidden" />
       <ProfileMenu user={user} />
     </header>
   );
@@ -132,19 +129,22 @@ function ApprovalBanner() {
     <div role="status" className="panel animate-fade-up mb-6 flex items-center gap-3 px-5 py-3 text-sm">
       <Hand className="size-4 shrink-0 text-warning-text" aria-hidden="true" />
       <span className="flex-1">{elsewhere.length === 1 ? "A task needs your approval." : `${elsewhere.length} requests need your approval.`}</span>
-      <Link className="font-medium text-link underline-offset-4 hover:underline" href={`/dashboard/tasks/${elsewhere[0].taskId}`}>Review</Link>
+      <Link className="link" href={`/dashboard/tasks/${elsewhere[0].taskId}`}>Review</Link>
     </div>
   );
 }
 
+const WIDE = ["/dashboard", "/dashboard/analytics"];
+
 export function AppShell({ user, children }) {
+  const pathname = usePathname();
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[4.5rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)]">
+    <div className="min-h-dvh md:grid md:grid-cols-[4.5rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]">
       <Realtime />
       <aside className="sticky top-0 hidden h-dvh overflow-y-auto border-r bg-sidebar px-3 py-4 md:flex"><Sidebar user={user} rail /></aside>
       <div className="relative isolate min-w-0">
         <TopBar user={user} />
-        <main className="mx-auto max-w-6xl px-4 pt-4 pb-12 sm:px-6 lg:px-8"><ApprovalBanner />{children}</main>
+        <main className={cn("mx-auto px-4 pt-4 pb-12 md:px-6 xl:px-8", WIDE.includes(pathname) ? "max-w-7xl" : "max-w-6xl")}><ApprovalBanner />{children}</main>
       </div>
     </div>
   );

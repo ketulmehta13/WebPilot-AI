@@ -11,14 +11,14 @@ import { forgotPasswordSchema, resetPasswordSchema } from "@/lib/validations/aut
 import { Field } from "./field";
 import { IconInput, PasswordInput } from "./icon-input";
 
-const linkClass = "font-medium text-link underline-offset-4 hover:underline";
+const linkClass = "link";
 // Read when the form is sent. The part after "#" is never sent to a server by the browser itself.
 const tokenFromLink = () => window.location.hash.slice(1);
 
 function Done({ title, children, href, action }) {
   return (
     <div role="status">
-      <h1 className="text-[28px] leading-tight font-semibold">{title}</h1>
+      <h1 className="text-title">{title}</h1>
       <p className="mt-3 text-sm text-muted-foreground">{children}</p>
       <p className="mt-6 text-sm"><Link href={href} className={linkClass}>{action}</Link></p>
     </div>
@@ -46,7 +46,7 @@ export function ForgotPassword() {
   }
   return (
     <>
-      <h1 className="text-[28px] leading-tight font-semibold">Reset password</h1>
+      <h1 className="text-title">Reset password</h1>
       <form method="post" onSubmit={submit} noValidate className="mt-6 space-y-4">
         <Field label="Email" error={errors.email}>{(p) => <IconInput icon={Mail} {...p} {...register("email")} type="email" autoComplete="email" />}</Field>
         <Problem error={errors.root} />
@@ -74,7 +74,7 @@ export function ResetPassword() {
   if (done) return <Done title="Password changed" href="/login" action="Sign in">All devices were signed out. Sign in with your new password.</Done>;
   return (
     <>
-      <h1 className="text-[28px] leading-tight font-semibold">Choose a new password</h1>
+      <h1 className="text-title">Choose a new password</h1>
       <form method="post" onSubmit={submit} noValidate className="mt-6 space-y-4">
         <Field label="New password" error={errors.password} hint="At least 10 characters.">
           {(p) => <PasswordInput {...p} {...register("password")} autoComplete="new-password" />}
@@ -102,7 +102,7 @@ export function VerifyEmail() {
   if (state.done) return <Done title="Email confirmed" href="/dashboard" action="Go to the dashboard">You can now get emails about your scheduled tasks.</Done>;
   return (
     <>
-      <h1 className="text-[28px] leading-tight font-semibold">Confirm your email</h1>
+      <h1 className="text-title">Confirm your email</h1>
       <p className="mt-3 mb-6 text-sm text-muted-foreground">Confirm that this address belongs to your WebPilot account.</p>
       <div className="space-y-4">
         <Problem error={state.error} />
