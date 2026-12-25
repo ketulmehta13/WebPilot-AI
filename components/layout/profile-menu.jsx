@@ -3,12 +3,11 @@
 import { LogOut, Settings } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { Avatar } from "@/components/shared/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api";
 import { useLiveStore } from "@/store/live";
-
-const initials = (name) => name.trim().split(/\s+/).filter((_, i, all) => i === 0 || i === all.length - 1).map((w) => [...w][0]).join("").toUpperCase();
 
 const MODES = { live: "Live updates on", polling: "Updating every few seconds", connecting: "Connecting" };
 
@@ -26,13 +25,13 @@ export function ProfileMenu({ user }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Your account">
-          <span aria-hidden="true" className="grid size-10 place-items-center rounded-xl bg-primary text-xs font-bold text-primary-foreground">{initials(user.name)}</span>
+        <Button variant="ghost" size="icon" className="rounded-full" aria-label="Your account">
+          <Avatar name={user.name} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="w-60">
         <DropdownMenuLabel>
-          <p className="truncate font-bold">{user.name}</p>
+          <p className="truncate font-semibold">{user.name}</p>
           <p className="truncate text-xs font-normal text-muted-foreground">{user.email}</p>
           <p className="mt-1 text-xs font-normal text-muted-foreground">{MODES[mode]}</p>
         </DropdownMenuLabel>

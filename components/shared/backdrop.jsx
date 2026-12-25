@@ -8,11 +8,15 @@ const GRID = 24; // px between dots
 const FRAME = 33; // ms, about 30 frames per second
 const WAVE = { speed: 0.13, width: 90, every: 4200 }; // px per ms, px, ms
 
-/** Page background. The dots move on the landing page and are still everywhere else. */
+/** Page background. Dots blink on the landing page; every other page has the still grid from globals.css. */
 export function Backdrop() {
+  const landing = usePathname() === "/";
+  return <div className="backdrop" aria-hidden="true">{landing && <BlinkingDots />}</div>;
+}
+
+function BlinkingDots() {
   const ref = useRef(null);
   const { resolvedTheme } = useTheme();
-  const animated = usePathname() === "/";
 
   useEffect(() => {
     const canvas = ref.current;
@@ -75,7 +79,7 @@ export function Backdrop() {
           dots.push({ x, y, phase: Math.random() * 2 * Math.PI, speed: 0.0014 + Math.random() * 0.0012 });
         }
       }
-      if (animated && !still.matches) request = requestAnimationFrame(loop);
+      if (!still.matches) request = requestAnimationFrame(loop);
       else dots.forEach(({ x, y }) => dot(x, y, 1.1, 0.35));
     }
 
@@ -87,7 +91,7 @@ export function Backdrop() {
       window.removeEventListener("resize", start);
       still.removeEventListener("change", start);
     };
-  }, [resolvedTheme, animated]);
+  }, [resolvedTheme]);
 
-  return <div className="backdrop" aria-hidden="true"><canvas ref={ref} /></div>;
+  return <canvas ref={ref} />;
 }

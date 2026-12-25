@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { AGENTS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +24,7 @@ export function RouteLine({ executions, current }) {
               {active && <motion.span layoutId="active-agent" className="absolute -inset-1 rounded-full border-2 border-primary" />}
               <span className={cn("size-3 rounded-full border-2", count ? "border-primary bg-primary" : "border-input bg-card")} />
             </span>
-            <span className="mt-2 block text-xs font-bold">{DOES[agent]}</span>
+            <span className="mt-2 block text-xs font-medium">{DOES[agent]}</span>
             <span className="block text-xs text-muted-foreground">{active ? "Working" : count ? `${count}×` : "–"}</span>
           </li>
         );

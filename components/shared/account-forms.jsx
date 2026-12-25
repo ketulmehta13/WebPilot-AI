@@ -1,30 +1,31 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2, Mail } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { api, applyFieldErrors } from "@/lib/api";
 import { forgotPasswordSchema, resetPasswordSchema } from "@/lib/validations/auth";
 import { Field } from "./field";
+import { IconInput, PasswordInput } from "./icon-input";
 
-const linkClass = "font-bold text-foreground underline underline-offset-2";
+const linkClass = "font-medium text-link underline-offset-4 hover:underline";
 // Read when the form is sent. The part after "#" is never sent to a server by the browser itself.
 const tokenFromLink = () => window.location.hash.slice(1);
 
 function Done({ title, children, href, action }) {
   return (
     <div role="status">
-      <h1 className="text-3xl font-bold">{title}</h1>
+      <h1 className="text-[28px] leading-tight font-semibold">{title}</h1>
       <p className="mt-3 text-sm text-muted-foreground">{children}</p>
       <p className="mt-6 text-sm"><Link href={href} className={linkClass}>{action}</Link></p>
     </div>
   );
 }
 
-const Problem = ({ error }) => error && <p role="alert" className="text-sm text-destructive">{error.message}</p>;
+const Problem = ({ error }) => error && <p role="alert" className="text-sm text-destructive-text">{error.message}</p>;
 
 export function ForgotPassword() {
   const [sentTo, setSentTo] = useState(null);
@@ -45,11 +46,11 @@ export function ForgotPassword() {
   }
   return (
     <>
-      <h1 className="text-3xl font-bold">Reset password</h1>
+      <h1 className="text-[28px] leading-tight font-semibold">Reset password</h1>
       <form method="post" onSubmit={submit} noValidate className="mt-6 space-y-4">
-        <Field label="Email" error={errors.email}>{(p) => <Input {...p} {...register("email")} type="email" autoComplete="email" />}</Field>
+        <Field label="Email" error={errors.email}>{(p) => <IconInput icon={Mail} {...p} {...register("email")} type="email" autoComplete="email" />}</Field>
         <Problem error={errors.root} />
-        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>Send link</Button>
+        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>{isSubmitting && <Loader2 className="animate-spin" />}Send link</Button>
       </form>
       <p className="mt-6 text-sm"><Link href="/login" className={linkClass}>Back to sign in</Link></p>
     </>
@@ -73,13 +74,13 @@ export function ResetPassword() {
   if (done) return <Done title="Password changed" href="/login" action="Sign in">All devices were signed out. Sign in with your new password.</Done>;
   return (
     <>
-      <h1 className="text-3xl font-bold">Choose a new password</h1>
+      <h1 className="text-[28px] leading-tight font-semibold">Choose a new password</h1>
       <form method="post" onSubmit={submit} noValidate className="mt-6 space-y-4">
         <Field label="New password" error={errors.password} hint="At least 10 characters.">
-          {(p) => <Input {...p} {...register("password")} type="password" autoComplete="new-password" />}
+          {(p) => <PasswordInput {...p} {...register("password")} autoComplete="new-password" />}
         </Field>
         <Problem error={errors.root} />
-        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>Save password</Button>
+        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>{isSubmitting && <Loader2 className="animate-spin" />}Save password</Button>
       </form>
       <p className="mt-6 text-sm"><Link href="/forgot-password" className={linkClass}>Send a new link</Link></p>
     </>
@@ -101,11 +102,11 @@ export function VerifyEmail() {
   if (state.done) return <Done title="Email confirmed" href="/dashboard" action="Go to the dashboard">You can now get emails about your scheduled tasks.</Done>;
   return (
     <>
-      <h1 className="text-3xl font-bold">Confirm your email</h1>
+      <h1 className="text-[28px] leading-tight font-semibold">Confirm your email</h1>
       <p className="mt-3 mb-6 text-sm text-muted-foreground">Confirm that this address belongs to your WebPilot account.</p>
       <div className="space-y-4">
         <Problem error={state.error} />
-        <Button size="lg" className="w-full" disabled={state.busy} onClick={confirm}>Confirm</Button>
+        <Button size="lg" className="w-full" disabled={state.busy} onClick={confirm}>{state.busy && <Loader2 className="animate-spin" />}Confirm</Button>
       </div>
     </>
   );

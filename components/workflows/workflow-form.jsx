@@ -59,8 +59,8 @@ export function WorkflowForm({ workflow, onSaved, onCancel }) {
         {(p) => <Textarea {...p} {...register("promptTemplate")} rows={5} />}
       </Field>
       {names.length > 0 && (
-        <fieldset className="space-y-3 rounded-md border p-3">
-          <legend className="px-1 text-sm font-bold">Default values (optional)</legend>
+        <fieldset className="space-y-3 rounded-xl p-4 shadow-hairline">
+          <legend className="px-1 text-sm font-medium">Default values (optional)</legend>
           {names.map((name) => <Field key={name} label={labelFor(name)}>{(p) => <Input {...p} {...register(`defaults.${name}`)} />}</Field>)}
         </fieldset>
       )}

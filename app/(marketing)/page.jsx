@@ -23,7 +23,7 @@ export default function Home() {
       <main>
         <section className="grid items-center gap-10 py-12 lg:grid-cols-[5fr_6fr] lg:py-20">
           <div>
-            <h1 className="text-4xl leading-tight font-bold sm:text-5xl">Give it a destination. It flies the browser.</h1>
+            <h1 className="text-4xl leading-tight font-semibold sm:text-5xl">Give it a destination. It flies the browser.</h1>
             <p className="mt-5 max-w-prose bg-background/85 text-lg text-muted-foreground shadow-[0_0_12px_8px] shadow-background/85">Describe a task on the web in plain language. WebPilot opens a real browser, does the clicking and reading, and brings back a checked report.</p>
             <Button asChild size="lg" className="mt-8"><Link href="/register">Create an account</Link></Button>
           </div>
@@ -31,7 +31,7 @@ export default function Home() {
         </section>
         <section aria-label="How it behaves" className="grid gap-4 pb-16 md:grid-cols-3">
           {POINTS.map(([title, text]) => (
-            <div key={title} className="rounded-xl border border-outline bg-card p-6 shadow-panel"><h2 className="text-lg font-semibold">{title}</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p></div>
+            <div key={title} className="panel p-6"><h2 className="text-lg font-semibold">{title}</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p></div>
           ))}
         </section>
       </main>

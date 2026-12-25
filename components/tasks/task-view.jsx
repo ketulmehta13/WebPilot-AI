@@ -2,12 +2,13 @@
 
 import { Ban, Pause, Play, RotateCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { RouteLine } from "@/components/agents/route-line";
 import { BrowserViewport } from "@/components/browser/viewport";
-import { LoadError, Rows } from "@/components/shared/states";
+import { LoadError } from "@/components/shared/states";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { useTask } from "@/hooks/use-task";
 import { api } from "@/lib/api";
@@ -22,16 +23,27 @@ import { TaskStatus } from "./status";
 
 export function TaskView({ id }) {
   const { detail, events, error, refresh } = useTask(id);
-  if (!detail) return error ? <LoadError error={error} onRetry={refresh} /> : <Rows />;
+  const status = detail?.task.status;
+  const before = useRef(null);
+  const [justFinished, setJustFinished] = useState(false);
+  useEffect(() => {
+    if (before.current && before.current !== "completed" && status === "completed") {
+      setJustFinished(true);
+      toast.success("Task completed");
+    }
+    before.current = status;
+  }, [status]);
+
+  if (!detail) return error ? <LoadError error={error} onRetry={refresh} /> : <Loading />;
   const { task, executions, approvals, session, result, changes } = detail;
   const finished = isTerminal(task.status);
   const waiting = approvals.find((a) => a.status === "pending");
 
   return (
-    <div className="space-y-6">
+    <div className="stagger space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 basis-80">
-          <h1 className="text-3xl font-bold break-words">{task.title}</h1>
+          <h1 className="text-[28px] leading-tight font-semibold break-words">{task.title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">Created {dateTime(task.createdAt)}</p>
         </div>
         <Controls task={task} refresh={refresh} />
@@ -39,20 +51,20 @@ export function TaskView({ id }) {
 
       {error && <LoadError error={error} onRetry={refresh} />}
       {task.dispatchError && task.status === "pending" && (
-        <p role="alert" className="rounded-xl border border-warning bg-card shadow-panel p-4 text-sm">
+        <p role="alert" className="panel p-5 text-sm">
           The task is saved but has not started. {task.dispatchError} Use “Send again” when the engine is back.
         </p>
       )}
       {waiting && !finished && <ApprovalCard key={waiting.id} approval={waiting} onDecided={refresh} />}
       {task.error && (
-        <p role="alert" className="rounded-xl border border-destructive/50 bg-card shadow-panel p-4 text-sm"><strong className="text-destructive">Failed.</strong> {task.error.message}</p>
+        <p role="alert" className="panel p-5 text-sm"><strong className="text-destructive-text">Failed.</strong> {task.error.message}</p>
       )}
       {changes && <ChangesView changes={changes} />}
       {result && <ResultView result={result} />}
 
-      <section aria-label="Progress" className="rounded-xl border border-outline bg-card shadow-panel p-4">
+      <section aria-label="Progress" className="panel p-5">
         <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <TaskStatus status={task.status} />
+          <TaskStatus status={task.status} draw={justFinished} />
           <p aria-live="polite" className="min-w-0 flex-1 basis-60 truncate text-sm text-muted-foreground">{!finished && task.currentAction}</p>
           <span className="text-sm tabular-nums">{task.progress}%</span>
         </div>
@@ -68,8 +80,8 @@ export function TaskView({ id }) {
         <EventLog events={events} live={!finished} />
       </div>
       {task.prompt !== task.title && (
-        <details className="rounded-xl border border-outline bg-card shadow-panel p-4 text-sm">
-          <summary className="cursor-pointer font-bold">Full task description</summary>
+        <details className="panel p-5 text-sm">
+          <summary className="cursor-pointer font-semibold">Full task description</summary>
           <p className="mt-2 max-w-prose whitespace-pre-wrap">{task.prompt}</p>
         </details>
       )}
@@ -77,12 +89,26 @@ export function TaskView({ id }) {
   );
 }
 
+/** Same shape as the page: title, progress, browser and log. */
+function Loading() {
+  return (
+    <div role="status" aria-label="Loading" className="space-y-6">
+      <div className="space-y-2"><Skeleton className="h-9 w-2/3" /><Skeleton className="h-4 w-40" /></div>
+      <div className="panel space-y-5 p-5"><Skeleton className="h-6 w-28 rounded-full" /><Skeleton className="h-1.5 w-full" /><Skeleton className="h-10 w-full" /></div>
+      <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+        <Skeleton className="aspect-[8/5] w-full rounded-2xl" />
+        <div className="panel space-y-4 p-5">{[80, 60, 70, 50, 65].map((width) => <Skeleton key={width} className="h-4" style={{ width: `${width}%` }} />)}</div>
+      </div>
+    </div>
+  );
+}
+
 function PlanPanel({ plan }) {
   return (
-    <section className="rounded-xl border border-outline bg-card shadow-panel p-4 text-sm">
-      <h2 className="text-lg font-semibold">Plan</h2>
+    <section className="panel p-5 text-sm">
+      <h2 className="text-[17px] font-semibold">Plan</h2>
       <ol className="mt-2 list-decimal space-y-1 pl-5">{plan.steps.map((s) => <li key={s}>{s}</li>)}</ol>
-      <h3 className="mt-4 font-bold">Done when</h3>
+      <h3 className="mt-4 font-semibold">Done when</h3>
       <ul className="mt-2 list-disc space-y-1 pl-5">{plan.successCriteria.map((c) => <li key={c}>{c}</li>)}</ul>
     </section>
   );

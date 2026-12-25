@@ -1,42 +1,56 @@
 @import "tailwindcss";
-@import "./themes/indigo-mono.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* What the interface needs beyond the theme. */
 :root {
   color-scheme: light;
-  /* Boxes: darker than the page, with a clear outline. */
-  --card: oklch(0.945 0.008 267);
-  --outline: oklch(0 0 0);
-  --input: oklch(0.72 0 0);
-  --link: var(--primary);
-  --dots: #1f6bff;
-  --good: #1b7a43;
-  --warning: #8f5a00;
-  --chart-completed: #4263c8;
-  --chart-unfinished: #d9720b;
-  --grid: color-mix(in oklab, var(--primary) 16%, transparent);
-  --glow: color-mix(in oklab, var(--primary) 20%, transparent);
-  --glow-soft: color-mix(in oklab, var(--primary) 10%, transparent);
+  --radius: 0.75rem;
+  --background: #f5f5f7; --foreground: #1d1d1f;
+  --card: #ffffff; --card-foreground: #1d1d1f;
+  --popover: #ffffff; --popover-foreground: #1d1d1f;
+  --primary: #007aff; --primary-foreground: #ffffff;
+  --secondary: #ececf0; --secondary-foreground: #1d1d1f;
+  --muted: #f0f0f3; --muted-foreground: #6e6e73;
+  --accent: #e5f1ff; --accent-foreground: #003d80;
+  --destructive: #ff3b30;
+  --border: #d2d2d7; --input: #c7c7cc; --ring: #007aff; --outline: #1d1d1f; --link: #0066cc;
+  --sidebar: #fbfbfd; --sidebar-active: #e5f1ff; --sidebar-active-foreground: #0057b8;
+  --good: #248a3d; --warning: #b25000;
+  --chart-completed: #007aff; --chart-unfinished: #ff9500;
+  --dots: rgb(0 0 0 / 0.05); --grid: rgb(0 0 0 / 0.04);
+  --glow: rgb(0 122 255 / 0.10); --glow-soft: rgb(0 122 255 / 0.05);
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.12);
+  --shadow-float: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 12px 32px -8px rgb(0 0 0 / 0.18);
+  --ring-inset: inset 0 0 0 0.5px rgb(0 0 0 / 0.06);
+  /* Darker steps of the same hues: white on a button and small coloured text need 4.5:1 contrast. */
+  --primary-fill: #006fe6; --destructive-fill: #d70015;
+  --good-text: #1b7333; --warning-text: #994400; --destructive-text: #c4001a;
 }
 .dark {
   color-scheme: dark;
-  --card: oklch(0.2103 0 267.51);
-  --outline: oklch(0.45 0 0);
-  --input: oklch(0.36 0 0);
-  --link: oklch(0.7597 0.0804 267.01); /* the theme's second chart colour: readable as text on black */
-  --dots: #4d90ff;
-  --good: #62c98c;
-  --warning: #e9b14c;
-  --chart-completed: #5b7be0;
-  --chart-unfinished: #d97a1e;
-  --glow: color-mix(in oklab, var(--primary) 42%, transparent);
-  --glow-soft: color-mix(in oklab, var(--primary) 20%, transparent);
+  --background: #18181b; --foreground: #f5f5f5;
+  --card: #232326; --card-foreground: #f5f5f5;
+  --popover: #2b2b2f; --popover-foreground: #f5f5f5;
+  --primary: #0a84ff; --primary-foreground: #ffffff;
+  --secondary: #2b2b2f; --secondary-foreground: #f5f5f5;
+  --muted: #1f1f22; --muted-foreground: #9e9ea9;
+  --accent: #11304f; --accent-foreground: #f5f5f5;
+  --destructive: #ff453a;
+  --border: #2b2b2f; --input: #3a3a3f; --ring: #0a84ff; --outline: #5a5a62; --link: #4da3ff;
+  --sidebar: #161618; --sidebar-active: #11304f; --sidebar-active-foreground: #f5f5f5;
+  --good: #30d158; --warning: #ff9f0a;
+  --chart-completed: #0a84ff; --chart-unfinished: #ff9f0a;
+  --dots: rgb(255 255 255 / 0.045); --grid: rgb(255 255 255 / 0.035);
+  --glow: rgb(10 132 255 / 0.14); --glow-soft: rgb(10 132 255 / 0.06);
+  --shadow-panel: 0 20px 50px -24px rgb(0 0 0 / 0.8), inset 0 0 0 0.5px rgb(255 255 255 / 0.08);
+  --shadow-float: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 16px 40px -10px rgb(0 0 0 / 0.6);
+  --ring-inset: inset 0 0 0 0.5px rgb(255 255 255 / 0.08);
+  --primary-fill: #0a72e0; --destructive-fill: #d70015;
+  --good-text: var(--good); --warning-text: var(--warning); --destructive-text: #ff7b72;
 }
 
 @theme inline {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -46,6 +60,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-fill: var(--primary-fill);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -53,40 +68,92 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-fill: var(--destructive-fill);
+  --color-destructive-text: var(--destructive-text);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-sidebar: var(--sidebar);
   --color-outline: var(--outline);
   --color-link: var(--link);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-active-foreground: var(--sidebar-active-foreground);
   --color-good: var(--good);
+  --color-good-text: var(--good-text);
   --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
   --color-grid: var(--grid);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: 12px; /* boxes, buttons and fields */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: var(--radius); /* buttons and fields */
+  --radius-2xl: 1rem; /* cards */
   --shadow-panel: var(--shadow-panel);
+  --shadow-float: var(--shadow-float);
+  --shadow-hairline: var(--ring-inset);
 }
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  body { @apply bg-background text-foreground antialiased; }
-  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.025em; }
-  button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
+  body { @apply bg-background text-foreground text-[15px] antialiased; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.02em; }
+  button:not(:disabled), [role="button"]:not(:disabled), summary { cursor: pointer; }
 }
 
-/* Page background. components/shared/backdrop.jsx draws the dots. */
+@layer components {
+  .panel { border-radius: 1rem; background: var(--card); box-shadow: var(--shadow-panel); }
+}
+
+/* Page background: a faint dot grid and a soft glow at the top. The landing page draws moving dots instead. */
 .backdrop {
   position: fixed; inset: 0; z-index: -10; pointer-events: none;
-  background:
-    radial-gradient(56rem 30rem at 50% -10rem, var(--glow), transparent 70%),
-    radial-gradient(48rem 34rem at 100% 105%, var(--glow-soft), transparent 70%);
+  background: radial-gradient(56rem 26rem at 50% -10rem, var(--glow), transparent 70%);
 }
-.backdrop canvas { width: 100%; height: 100%; color: var(--dots); }
+.backdrop::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--dots) 1px, transparent 1.5px) 0 0 / 24px 24px; }
+.backdrop:has(canvas)::after { content: none; }
+.backdrop canvas { width: 100%; height: 100%; color: var(--primary); }
+
+/* Behind the command composer, the sign-in panel and empty states */
+.hero-glow { background: radial-gradient(60% 50% at 50% 0%, var(--glow) 0%, transparent 70%), var(--background); }
+
+/* Motion */
+@keyframes fade-up { from { opacity: 0; transform: translateY(8px); } }
+.animate-fade-up { animation: fade-up 220ms ease-out both; }
+.stagger > * { animation: fade-up 220ms ease-out backwards; }
+.stagger > *:nth-child(2) { animation-delay: 40ms; }
+.stagger > *:nth-child(3) { animation-delay: 80ms; }
+.stagger > *:nth-child(4) { animation-delay: 120ms; }
+.stagger > *:nth-child(5) { animation-delay: 160ms; }
+.stagger > *:nth-child(n+6) { animation-delay: 200ms; }
+
+@keyframes shimmer { to { background-position: -200% 0; } }
+.skeleton { border-radius: 8px; background: linear-gradient(90deg, var(--muted) 25%, var(--secondary) 37%, var(--muted) 63%); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
+
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgb(10 132 255 / 0.55); } 100% { box-shadow: 0 0 0 8px rgb(10 132 255 / 0); } }
+.dot-running { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); animation: pulse-ring 1.6s ease-out infinite; }
+
+.composer { transition: box-shadow 180ms ease; }
+.composer:focus-within { box-shadow: var(--shadow-panel), 0 0 0 3px rgb(10 132 255 / 0.25); }
+
+.card-hover { transition: transform 180ms ease, box-shadow 180ms ease; }
+.card-hover:hover { transform: translateY(-2px); box-shadow: var(--shadow-float); }
+
+@keyframes pop-in { from { opacity: 0; transform: scale(0.97) translateY(-4px); } }
+.animate-pop-in { animation: pop-in 160ms ease-out both; transform-origin: top; }
+@keyframes rise-up { from { opacity: 0; transform: translateY(12px); } }
+.animate-rise-up { animation: rise-up 200ms ease-out backwards; }
+
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.check-draw { stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 360ms 120ms ease-out forwards; }
+
+@keyframes float { 50% { transform: translateY(-6px) rotate(-3deg); } }
+.animate-float { animation: float 4s ease-in-out infinite; }
+
+.theme-toggle svg { transition: transform 300ms ease; }
+.theme-toggle:active svg { transform: rotate(90deg); }
 
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
 /* Markdown reports */
@@ -98,7 +165,7 @@
   .report ol { list-style: decimal; padding-left: 1.5em; }
   .report li + li { margin-top: 0.3em; }
   .report code { font-family: var(--font-mono); font-size: 0.9em; }
-  .report pre { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem; }
+  .report pre { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; padding: 0.75rem; }
   .report blockquote { border-left: 2px solid var(--input); padding-left: 0.9em; }
   .report table { display: block; overflow-x: auto; border-collapse: collapse; }
   .report :is(th, td) { border: 1px solid var(--border); padding: 0.35em 0.7em; text-align: left; }

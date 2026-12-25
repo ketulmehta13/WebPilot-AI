@@ -1,11 +1,11 @@
 "use client";
 
-import { CalendarClock, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { CalendarClock, Pencil, Play, Plus, Repeat, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Field } from "@/components/shared/field";
-import { Empty, LoadError, PageHeader, Pager, Rows } from "@/components/shared/states";
+import { Empty, LoadError, PageHeader, Pager, Cards } from "@/components/shared/states";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -31,29 +31,32 @@ export function Workflows() {
   }
 
   return (
-    <>
-      <PageHeader title="Workflows" action={create}>Save a task you repeat, with blanks to fill in on each run.</PageHeader>
+    <div className="stagger space-y-6">
+      <PageHeader title="Workflows" action={data?.items.length > 0 && create}>Save a task you repeat, with blanks to fill in on each run.</PageHeader>
       {error && <LoadError error={error} onRetry={reload} />}
-      {!data && !error && <Rows />}
-      {data?.items.length === 0 && <Empty title="No workflows yet" action={create}>For example: “Find the current price of {"{{product}}"} on three shops”.</Empty>}
+      {!data && !error && <Cards />}
+      {data?.items.length === 0 && <Empty title="No workflows yet" icon={Repeat} action={create}>For example: “Find the current price of {"{{product}}"} on three shops”.</Empty>}
       {data?.items.length > 0 && (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {data.items.map((w) => (
-            <li key={w.id} className="flex flex-col justify-between gap-5 rounded-xl border border-outline bg-card p-5 shadow-panel">
+            <li key={w.id} className="flex flex-col justify-between gap-5 panel card-hover p-5">
               <div className="min-w-0">
-                <p className="font-bold break-words">{w.name}</p>
+                <div className="mb-3 flex items-center gap-3">
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-link"><Repeat className="size-4" /></span>
+                  <h2 className="min-w-0 text-base font-semibold break-words">{w.name}</h2>
+                </div>
                 <p className="line-clamp-2 text-sm text-muted-foreground">{w.description || w.promptTemplate}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{w.runCount ? `Run ${w.runCount} ${w.runCount === 1 ? "time" : "times"}, last ${dateTime(w.lastRunAt)}` : "Not run yet"}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{w.runCount ? `Run ${w.runCount} ${w.runCount === 1 ? "time" : "times"}, last ${dateTime(w.lastRunAt)}` : "Not run yet"}</p>
                 {w.schedule && (
                   <p className="mt-3 text-sm">
                     <CalendarClock className="mr-1.5 inline size-4 text-link" aria-hidden="true" />{describeSchedule(w.schedule)}
                     <span className="block text-xs text-muted-foreground">Next: {dateTime(w.schedule.nextRunAt)}</span>
                   </p>
                 )}
-                {w.schedule?.lastError && <p className="mt-1 text-xs text-warning">{w.schedule.lastError}</p>}
+                {w.schedule?.lastError && <p className="mt-1 text-xs text-warning-text">{w.schedule.lastError}</p>}
               </div>
               <div className="flex items-center gap-1">
-              <Button size="sm" className="mr-auto" onClick={() => setDialog({ type: "run", workflow: w })}><Play />Run</Button>
+              <Button size="sm" variant="secondary" className="mr-auto" onClick={() => setDialog({ type: "run", workflow: w })}><Play />Run</Button>
               <Button size="icon-sm" variant="ghost" aria-label={`Schedule ${w.name}`} onClick={() => setDialog({ type: "schedule", workflow: w })}><CalendarClock /></Button>
               <Button size="icon-sm" variant="ghost" aria-label={`Edit ${w.name}`} onClick={() => setDialog({ type: "edit", workflow: w })}><Pencil /></Button>
               <Button size="icon-sm" variant="ghost" aria-label={`Delete ${w.name}`} onClick={() => remove(w)}><Trash2 /></Button>
@@ -75,7 +78,7 @@ export function Workflows() {
           {dialog?.type === "run" && <RunForm workflow={dialog.workflow} />}
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
 

@@ -16,8 +16,8 @@ function RowList({ title, rows }) {
 export function ChangesView({ changes }) {
   const { added, removed, changed, since, taskId } = changes;
   return (
-    <section aria-label="Changes" className="rounded-xl border border-outline bg-card p-5 text-sm shadow-panel sm:p-6">
-      <h2 className="text-lg font-semibold">Since the last run: {summarizeChanges(changes)}</h2>
+    <section aria-label="Changes" className="panel p-5 text-sm sm:p-6">
+      <h2 className="text-[17px] font-semibold">Since the last run: {summarizeChanges(changes)}</h2>
       <p className="mt-1 text-muted-foreground">
         Compared with <Link href={`/dashboard/tasks/${taskId}`} className="text-link underline underline-offset-2">{dateTime(since)}</Link>
       </p>

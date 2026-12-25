@@ -17,6 +17,7 @@ const csp = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  devIndicators: false,
   serverExternalPackages: ["mongoose"],
   async headers() {
     return [

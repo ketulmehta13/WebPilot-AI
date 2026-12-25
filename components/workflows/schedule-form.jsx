@@ -49,12 +49,12 @@ export function ScheduleForm({ workflow, onSaved }) {
         <div className="flex flex-wrap gap-1.5">
           {WEEK.map((day) => (
             <button key={day} type="button" aria-pressed={days.includes(day)} onClick={() => toggle(day)}
-              className={cn("h-10 min-w-11 rounded-xl border px-2 text-sm font-medium", days.includes(day) ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background hover:bg-accent")}>
+              className={cn("h-10 min-w-11 rounded-xl border px-2 text-sm font-medium", days.includes(day) ? "border-primary-fill bg-primary-fill text-primary-foreground" : "border-input bg-card hover:bg-accent")}>
               {WEEKDAYS[day]}
             </button>
           ))}
         </div>
-        {errors.days && <p role="alert" className="mt-1.5 text-sm text-destructive">{errors.days}</p>}
+        {errors.days && <p role="alert" className="mt-1.5 text-sm text-destructive-text">{errors.days}</p>}
       </fieldset>
       <Field label="Time" hint={`Timezone: ${timezone}`} error={(errors.time ?? errors.timezone) && { message: errors.time ?? errors.timezone }}>
         {(p) => <Input {...p} name="time" type="time" defaultValue={schedule?.time ?? "09:00"} className="w-36" />}

@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 
 // Positions are hand-set so the course reads left to right and labels never touch the line.
 const WAYPOINTS = [
