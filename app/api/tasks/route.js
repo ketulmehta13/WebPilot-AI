@@ -1,0 +1,10 @@
+import { route } from "@/lib/route";
+import { createTaskSchema, idempotencyKey, listTasksSchema } from "@/lib/validations/task";
+import { createTask, listTasks } from "@/services/task.service";
+
+export const GET = route(({ userId, query }) => listTasks(userId, listTasksSchema.parse(query)));
+
+export const POST = route(
+  ({ user, input, request }) => createTask(user, input, idempotencyKey.parse(request.headers.get("idempotency-key") ?? undefined)),
+  { body: createTaskSchema, status: 201, rateLimit: { name: "create-task", limit: 20, windowSeconds: 600 } },
+);

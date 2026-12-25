@@ -1,0 +1,313 @@
+import "server-only";
+import { ACTIVE_STATUSES, isTerminal } from "@/lib/constants";
+import { env } from "@/lib/env";
+import { AppError, notFound } from "@/lib/errors";
+import {
+  AgentExecution, ApprovalRequest, BrowserSession, Screenshot, Task, TaskEvent, TaskResult, UsageRecord, User, UserMemory,
+} from "@/models";
+import * as agent from "./agent.service";
+
+const id = (value) => (value ? String(value) : null);
+
+export function publicTask(t) {
+  return {
+    id: id(t._id),
+    workflowId: id(t.workflow),
+    title: t.title,
+    prompt: t.prompt,
+    startUrl: t.startUrl,
+    policy: {
+      allowedDomains: t.policy.allowedDomains,
+      blockedDomains: t.policy.blockedDomains,
+      approvalMode: t.policy.approvalMode,
+      maxSteps: t.policy.maxSteps,
+    },
+    status: t.status,
+    progress: t.progress,
+    currentAgent: t.currentAgent,
+    currentAction: t.currentAction,
+    currentUrl: t.currentUrl,
+    plan: t.plan,
+    verification: t.verification,
+    error: t.error?.message ? { code: t.error.code, message: t.error.message } : null,
+    dispatchError: t.dispatchError,
+    createdAt: t.createdAt,
+    startedAt: t.startedAt,
+    finishedAt: t.finishedAt,
+  };
+}
+
+const publicApproval = (a) => ({
+  id: a.approvalId,
+  taskId: id(a.task),
+  action: a.action,
+  description: a.description,
+  reason: a.reason,
+  url: a.url,
+  status: a.status,
+  createdAt: a.createdAt,
+  decidedAt: a.decidedAt,
+  expiresAt: a.expiresAt,
+});
+
+async function ownedTask(userId, taskId) {
+  const task = await Task.findOne({ _id: taskId, user: userId }).lean();
+  if (!task) throw notFound("Task");
+  return task;
+}
+
+const titleFrom = (prompt) => {
+  const line = prompt.split("\n")[0].trim();
+  return line.length > 100 ? `${line.slice(0, 99).trimEnd()}…` : line;
+};
+
+/** Hands a stored task to the engine. The task id is the engine's idempotency key, so repeating this is safe. */
+async function dispatch(task) {
+  const memories = await UserMemory.find({ user: task.user }).sort({ createdAt: -1 }).limit(50).lean();
+  try {
+    await agent.startTask({
+      taskId: id(task._id),
+      prompt: task.prompt,
+      startUrl: task.startUrl,
+      policy: task.policy,
+      memories: memories.map((m) => m.content),
+    });
+  } catch (error) {
+    // The task stays "pending" and can be retried; a lost response is harmless because of the idempotency key.
+    return Task.findByIdAndUpdate(task._id, { dispatchError: error.message }, { returnDocument: "after" }).lean();
+  }
+  // A callback may already have moved the task on, so only advance it from "pending".
+  await Task.updateOne({ _id: task._id, status: "pending" }, { status: "queued" });
+  return Task.findByIdAndUpdate(
+    task._id, { dispatchedAt: new Date(), dispatchError: null }, { returnDocument: "after" },
+  ).lean();
+}
+
+export async function createTask(user, { prompt, startUrl = null, allowedDomains, title, workflow = null }, idempotencyKey) {
+  if (idempotencyKey) {
+    const existing = await Task.findOne({ user: user._id, idempotencyKey }).lean();
+    if (existing) return publicTask(existing);
+  }
+  const max = env().MAX_ACTIVE_TASKS_PER_USER;
+  if ((await Task.countDocuments({ user: user._id, status: { $in: ACTIVE_STATUSES } })) >= max) {
+    throw new AppError(409, "TOO_MANY_ACTIVE", `You already have ${max} active tasks. Wait for one to finish or cancel it.`);
+  }
+
+  const prefs = user.preferences;
+  let task;
+  try {
+    task = await Task.create({
+      user: user._id,
+      workflow,
+      title: title ?? titleFrom(prompt),
+      prompt,
+      startUrl,
+      policy: {
+        allowedDomains: allowedDomains?.length ? allowedDomains : prefs.allowedDomains,
+        blockedDomains: prefs.blockedDomains,
+        approvalMode: prefs.approvalMode,
+        provider: prefs.provider,
+        maxSteps: prefs.maxSteps,
+      },
+      ...(idempotencyKey && { idempotencyKey }),
+    });
+  } catch (error) {
+    if (error.code !== 11000 || !idempotencyKey) throw error;
+    return publicTask(await Task.findOne({ user: user._id, idempotencyKey }).lean()); // lost a double-submit race
+  }
+  return publicTask(await dispatch(task.toObject()));
+}
+
+export async function listTasks(userId, { page, limit, status, workflow, q }) {
+  const filter = { user: userId };
+  if (status) filter.status = status === "active" ? { $in: ACTIVE_STATUSES } : status;
+  if (workflow) filter.workflow = workflow;
+  if (q) filter.prompt = { $regex: RegExp.escape(q), $options: "i" };
+  const [items, total] = await Promise.all([
+    Task.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+    Task.countDocuments(filter),
+  ]);
+  return { items: items.map(publicTask), page, pages: Math.max(1, Math.ceil(total / limit)), total };
+}
+
+/** Everything the live view needs apart from the event stream. */
+export async function getTaskDetail(userId, taskId) {
+  const task = await ownedTask(userId, taskId);
+  const [executions, approvals, session, result] = await Promise.all([
+    AgentExecution.find({ task: taskId, user: userId }).sort({ startedAt: 1 }).limit(500).lean(),
+    ApprovalRequest.find({ task: taskId, user: userId }).sort({ createdAt: -1 }).limit(50).lean(),
+    BrowserSession.findOne({ task: taskId, user: userId }).sort({ startedAt: -1 }).lean(),
+    TaskResult.findOne({ task: taskId, user: userId }).lean(),
+  ]);
+  return {
+    task: publicTask(task),
+    executions: executions.map((e) => ({
+      id: e.executionId, agent: e.agent, status: e.status, summary: e.summary,
+      durationMs: e.durationMs, inputTokens: e.inputTokens, outputTokens: e.outputTokens,
+    })),
+    approvals: approvals.map(publicApproval),
+    session: session && {
+      status: session.status, url: session.currentUrl, title: session.pageTitle, screenshotId: id(session.lastScreenshot),
+    },
+    result: result && publicResult(result),
+  };
+}
+
+const publicResult = (r) => ({
+  report: r.report, columns: r.columns, rows: r.rows, sources: r.sources, verification: r.verification, createdAt: r.createdAt,
+});
+
+export async function getResult(userId, taskId) {
+  const result = await TaskResult.findOne({ task: taskId, user: userId }).lean();
+  if (!result) throw notFound("Result");
+  return publicResult(result);
+}
+
+export async function listEvents(userId, taskId, { after, limit }) {
+  await ownedTask(userId, taskId);
+  const events = await TaskEvent.find({ task: taskId, user: userId, seq: { $gt: after } }).sort({ seq: 1 }).limit(limit).lean();
+  return events.map(({ seq, type, agent: name, message, url, progress, payload, at }) => ({
+    seq, type, agent: name, message, url, progress, payload, at,
+  }));
+}
+
+export async function getScreenshot(userId, taskId, screenshotId) {
+  const shot = await Screenshot.findOne({ _id: screenshotId, task: taskId, user: userId }).lean();
+  if (!shot) throw notFound("Screenshot");
+  return { mime: shot.mime, bytes: new Uint8Array(shot.data.buffer) };
+}
+
+export async function deleteTask(userId, taskId) {
+  const task = await ownedTask(userId, taskId);
+  if (!isTerminal(task.status)) throw new AppError(409, "TASK_ACTIVE", "Cancel the task before deleting it.");
+  const scope = { task: taskId, user: userId };
+  // The usage record stays, so analytics totals remain correct.
+  await Promise.all([TaskEvent, Screenshot, TaskResult, AgentExecution, ApprovalRequest, BrowserSession].map((m) => m.deleteMany(scope)));
+  await Task.deleteOne({ _id: taskId, user: userId });
+}
+
+async function cancelTask(task) {
+  try {
+    await agent.controlTask(id(task._id), "cancel");
+  } catch (error) {
+    // Close it locally if the engine never had it. Otherwise report the failure: the browser may still be running.
+    const neverAccepted = error.code === "AGENT_TASK_UNKNOWN" || (!task.dispatchedAt && task.lastSeq === 0);
+    if (!neverAccepted) throw error;
+    await Task.updateOne(
+      { _id: task._id, status: { $in: ACTIVE_STATUSES } }, { status: "cancelled", finishedAt: new Date(), dispatchError: null },
+    );
+  }
+}
+
+export async function runTaskAction(userId, taskId, action) {
+  const task = await ownedTask(userId, taskId);
+  if (isTerminal(task.status)) throw new AppError(409, "TASK_FINISHED", `This task is already ${task.status}.`);
+  if (action === "cancel") await cancelTask(task);
+  else if (action === "retry") {
+    if (task.status !== "pending") throw new AppError(409, "ALREADY_SENT", "The agent engine already has this task.");
+    await dispatch(task);
+  } else await agent.controlTask(taskId, action);
+  // Pause, resume and cancel show up through the engine's own status callback.
+  return publicTask(await ownedTask(userId, taskId));
+}
+
+export async function listPendingApprovals(userId) {
+  const approvals = await ApprovalRequest.find({ user: userId, status: "pending", expiresAt: { $gt: new Date() } })
+    .sort({ createdAt: -1 }).limit(20).lean();
+  return approvals.map(publicApproval);
+}
+
+export async function decideApproval(userId, taskId, approvalId, decision) {
+  const scope = { approvalId, task: taskId, user: userId };
+  const claimed = await ApprovalRequest.findOneAndUpdate(
+    { ...scope, status: "pending", expiresAt: { $gt: new Date() } },
+    { status: decision, decidedAt: new Date() },
+    { returnDocument: "after" },
+  ).lean();
+  if (!claimed) {
+    const existing = await ApprovalRequest.findOne(scope).lean();
+    if (!existing) throw notFound("Approval request");
+    throw new AppError(409, "ALREADY_DECIDED", "This request was already decided or has expired.");
+  }
+  try {
+    await agent.submitApproval(taskId, approvalId, decision);
+  } catch (error) {
+    await ApprovalRequest.updateOne({ ...scope, status: decision }, { status: "pending", decidedAt: null });
+    throw error;
+  }
+  return publicApproval(claimed);
+}
+
+export async function listBrowserSessions(userId, { page, limit }) {
+  const [sessions, total] = await Promise.all([
+    BrowserSession.find({ user: userId }).sort({ startedAt: -1 }).skip((page - 1) * limit).limit(limit)
+      .populate("task", "title status").lean(),
+    BrowserSession.countDocuments({ user: userId }),
+  ]);
+  return {
+    page,
+    pages: Math.max(1, Math.ceil(total / limit)),
+    total,
+    items: sessions.filter((s) => s.task).map((s) => ({
+      id: s.sessionId,
+      taskId: id(s.task._id),
+      taskTitle: s.task.title,
+      taskStatus: s.task.status,
+      status: s.status,
+      url: s.currentUrl,
+      title: s.pageTitle,
+      screenshotId: id(s.lastScreenshot),
+      startedAt: s.startedAt,
+      closedAt: s.closedAt,
+    })),
+  };
+}
+
+export async function getAnalytics(userId, days, timezone) {
+  const user = (await User.findById(userId).select("_id").lean())._id;
+  const match = { $match: { user, createdAt: { $gte: new Date(Date.now() - days * 86_400_000) } } };
+  const day = { $dateToString: { date: "$createdAt", format: "%Y-%m-%d", timezone } };
+  const countIf = (status) => ({ $sum: { $cond: [{ $eq: ["$status", status] }, 1, 0] } });
+
+  const [byDay, usageByDay, [usage], byAgent] = await Promise.all([
+    Task.aggregate([
+      match,
+      { $group: { _id: day, total: { $sum: 1 }, completed: countIf("completed"), failed: countIf("failed"), cancelled: countIf("cancelled") } },
+      { $sort: { _id: 1 } },
+    ]),
+    UsageRecord.aggregate([
+      match,
+      { $group: { _id: day, tokens: { $sum: { $add: ["$inputTokens", "$outputTokens"] } } } },
+      { $sort: { _id: 1 } },
+    ]),
+    UsageRecord.aggregate([
+      match,
+      { $group: {
+        _id: null, inputTokens: { $sum: "$inputTokens" }, outputTokens: { $sum: "$outputTokens" },
+        steps: { $sum: "$steps" }, avgDurationMs: { $avg: "$durationMs" },
+      } },
+    ]),
+    AgentExecution.aggregate([
+      { $match: { user, startedAt: match.$match.createdAt } },
+      { $group: { _id: "$agent", runs: { $sum: 1 }, tokens: { $sum: { $add: ["$inputTokens", "$outputTokens"] } }, avgDurationMs: { $avg: "$durationMs" } } },
+      { $sort: { tokens: -1, runs: -1 } },
+    ]),
+  ]);
+
+  const sum = (key) => byDay.reduce((n, d) => n + d[key], 0);
+  const tokens = new Map(usageByDay.map((d) => [d._id, d.tokens]));
+  const counts = new Map(byDay.map((d) => [d._id, d]));
+  return {
+    days,
+    totals: {
+      tasks: sum("total"), completed: sum("completed"), failed: sum("failed"), cancelled: sum("cancelled"),
+      inputTokens: usage?.inputTokens ?? 0, outputTokens: usage?.outputTokens ?? 0,
+      steps: usage?.steps ?? 0, avgDurationMs: usage?.avgDurationMs ?? null,
+    },
+    daily: [...new Set([...counts.keys(), ...tokens.keys()])].sort().map((date) => {
+      const { total = 0, completed = 0, failed = 0, cancelled = 0 } = counts.get(date) ?? {};
+      return { date, total, completed, failed, cancelled, tokens: tokens.get(date) ?? 0 };
+    }),
+    agents: byAgent.map((a) => ({ agent: a._id, runs: a.runs, tokens: a.tokens, avgDurationMs: a.avgDurationMs })),
+  };
+}
