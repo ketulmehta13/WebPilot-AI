@@ -90,11 +90,22 @@ The repository was empty when this architecture was adopted, so nothing was migr
 - Ocean Blue theme in light and dark, from one list of colours in `app/globals.css`.
 - Overview shows what waits, runs and finished. Tasks are started on the New task page only.
 - Full sidebar from 1280 px, icons only from 768 px, a drawer below that. Checked from 360 to 3440 px.
-- Every page checked by browser tests with accessibility checks; these stay on the developer's machine. Problems found are in [docs/qa-findings.md](docs/qa-findings.md), results in [docs/qa-report.md](docs/qa-report.md).
+- Every page checked by browser tests with accessibility checks; these stay on the developer's machine. Problems found are in [docs/qa-findings.md](docs/qa-findings.md).
+
+Where a task can be started:
+
+| Place | Button |
+|---|---|
+| Sidebar, all pages | New task (navigation) |
+| Overview | New task, once: in the header, or in the empty state |
+| New task page | Start task, the only task form |
+| Browsers and History without tasks | Start your first task |
+| Finished task | New task (main), Run again (secondary) |
+| Workflow card | Run (small, secondary) |
+| Top bar, Analytics, Settings, running task | none |
 
 ## Not verified yet
 
 - Sending through a real mail provider such as Gmail.
-
 - Live runs with Anthropic and OpenAI. Only their request format was checked, against a local stand-in.
 - Ably, MongoDB Atlas, Vercel and a hosted engine. These need accounts.

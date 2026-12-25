@@ -21,7 +21,7 @@ Every problem found while cleaning up and testing, and what was done. "Test" nam
 | Problem | Fix |
 | --- | --- |
 | Two task forms, on Overview and on New task | Only New task has one |
-| "New task" in the sidebar, the top bar and the page at the same time | One main button per page, see [qa-progress.md](qa-progress.md) |
+| "New task" in the sidebar, the top bar and the page at the same time | One main button per page, see phase 9 in [DEVELOPMENT_PROGRESS.md](../DEVELOPMENT_PROGRESS.md) |
 | Two theme files and a second set of colours | One list of colours in `app/globals.css` |
 | Several versions of status badges, empty states, page headers, stat cards and dates | One of each in `components/shared` and `components/ui` |
 | Unused base controls: alert, alert dialog, card, separator, tabs, tooltip | Deleted |
