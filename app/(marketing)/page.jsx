@@ -1,42 +1,44 @@
-import { Ban, Check, ChevronDown, Hand } from "lucide-react";
+import { Ban, Check, ChevronDown, Eye, Hand, ListChecks, Scale, Search } from "lucide-react";
 import Link from "next/link";
 import { FlightPlan } from "@/components/marketing/flight-plan";
 import { Reveal } from "@/components/marketing/reveal";
+import { ApprovalScene, REPEAT_SCENES, SourcesScene, STEP_SCENES, WatchScene } from "@/components/marketing/scenes";
 import { Logo } from "@/components/shared/logo";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
 const SECTIONS = [["#how", "How it works"], ["#example", "Example"], ["#safety", "Safety"], ["#questions", "Questions"]];
-const FOOTER = [["Product", SECTIONS], ["Account", [["/register", "Create an account"], ["/login", "Sign in"], ["/forgot-password", "Reset password"]]]];
 
 const POINTS = [
-  ["You watch it work", "Screenshots, the current page and every step appear while the task runs. Pause or cancel whenever you like."],
-  ["It asks before it commits", "Buying, sending, submitting and deleting wait for your approval. Passwords and card details are never filled in."],
-  ["It shows its sources", "A separate agent checks the result against the pages it came from, and the report says what could not be confirmed."],
+  [WatchScene, "You watch it work", "Screenshots, the current page and every step appear while the task runs. Pause or cancel whenever you like."],
+  [ApprovalScene, "It asks before it commits", "Buying, sending, submitting and deleting wait for your approval. Passwords and card details are never filled in."],
+  [SourcesScene, "It shows its sources", "A separate agent checks the result against the pages it came from, and the report says what could not be confirmed."],
 ];
 
 const STEPS = [
   ["Describe the result", "Write what you want in your own words. Add a start page if you have one in mind."],
   ["The agents make a plan", "A planner breaks the task into steps and decides what a good result looks like."],
-  ["A real browser does the work", "Every task gets its own browser. You see what it sees and can pause, cancel or answer a question."],
+  ["A browser does the work", "Every task gets its own browser. You see what it sees and can pause, cancel or answer a question."],
   ["You get a checked report", "A summary, a table you can download as CSV, and links to the pages that were used."],
 ];
 
 const ASKS = [
-  ["Compare", "“Compare the monthly prices of these three plans and list what each one includes.”"],
-  ["Collect", "“Collect the titles of the 5 top stories.”"],
-  ["Look up", "“Find the opening hours of the museum on public holidays.”"],
-  ["Keep an eye on", "“Check the price of this bike every weekday at 7:30 and show me what changed.”"],
+  [Scale, "Compare", "“Compare the monthly prices of these three plans and list what each one includes.”"],
+  [ListChecks, "Collect", "“Collect the titles of the 5 top stories.”"],
+  [Search, "Look up", "“Find the opening hours of the museum on public holidays.”"],
+  [Eye, "Keep an eye on", "“Check the price of this bike every weekday at 7:30 and show me what changed.”"],
 ];
 
 // A real run of 25 December 2026 on a public practice shop.
 const EXAMPLE = [["A Light in the …", "£51.77"], ["Tipping the Velvet", "£53.74"], ["Soumission", "£50.10"], ["Sharp Objects", "£47.82"], ["Sapiens: A Brief History …", "£54.23"]];
 
 const RULES = [
-  { title: "Does on its own", icon: Check, tone: "text-good-text", items: ["Open pages and follow links", "Search, scroll and read", "Copy text and numbers into your table"] },
-  { title: "Asks you first", icon: Hand, tone: "text-warning-text", items: ["Buying, booking and paying", "Sending messages and submitting forms", "Deleting, cancelling and signing up"] },
-  { title: "Never does", icon: Ban, tone: "text-destructive-text", items: ["Fill in passwords, card details or files", "Open private network addresses", "Leave the sites you allow, if you set a list"] },
+  { title: "Does on its own", icon: Check, tone: "bg-good/12 text-good-text", items: ["Open pages and follow links", "Search, scroll and read", "Copy text and numbers into your table"] },
+  { title: "Asks you first", icon: Hand, tone: "bg-warning/12 text-warning-text", items: ["Buying, booking and paying", "Sending messages and submitting forms", "Deleting, cancelling and signing up"] },
+  { title: "Never does", icon: Ban, tone: "bg-destructive/12 text-destructive-text", items: ["Fill in passwords, card details or files", "Open private network addresses", "Leave the sites you allow, if you set a list"] },
 ];
 
 const MORE = [
@@ -83,13 +85,19 @@ export default function Home() {
               <div>
                 <h1 className="text-[clamp(2.1rem,1.4rem+2.8vw,3.25rem)] leading-tight font-semibold">Give it a destination. It flies the browser.</h1>
                 <p className="mt-5 max-w-prose text-lg text-muted-foreground">Describe a task on the web in plain language. WebPilot opens a real browser, does the clicking and reading, and brings back a checked report.</p>
-                <Button asChild size="lg" className="mt-8"><Link href="/register">Create an account</Link></Button>
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <Button asChild size="lg"><Link href="/register">Create an account</Link></Button>
+                  <Button asChild size="lg" variant="outline"><a href="#example">See a real result</a></Button>
+                </div>
               </div>
               <FlightPlan />
             </section>
-            <Reveal as="section" aria-label="How it behaves" className="grid gap-4 md:grid-cols-3">
-              {POINTS.map(([title, text]) => (
-                <div key={title} className="panel card-glow p-6"><h2 className="text-lg font-semibold">{title}</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p></div>
+            <Reveal as="section" aria-label="How it behaves" className="grid gap-4 lg:grid-cols-3 lg:grid-rows-[auto_1fr]">
+              {POINTS.map(([Scene, title, text], i) => (
+                <div key={title} className={cn("panel card-glow flex flex-col justify-between gap-6 p-6", !i && "lg:col-span-2 lg:row-span-2")}>
+                  <div><h2 className="text-lg font-semibold">{title}</h2><p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">{text}</p></div>
+                  <Scene />
+                </div>
               ))}
             </Reveal>
           </div>
@@ -98,9 +106,9 @@ export default function Home() {
             <Heading text="Small tasks take well under a minute. A long one may work for up to 15 minutes.">From a sentence to a report</Heading>
             <Reveal as="ol" className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               {STEPS.map(([title, text], i) => (
-                <li key={title} className="panel card-glow p-6">
-                  <span className="grid size-8 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">{i + 1}</span>
-                  <h3 className="mt-4 font-semibold">{title}</h3>
+                <li key={title} className="panel card-glow p-5">
+                  {STEP_SCENES[i]}
+                  <h3 className="mt-5 flex items-center gap-2 text-sm font-semibold"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-xs text-accent-foreground">{i + 1}</span>{title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{text}</p>
                 </li>
               ))}
@@ -111,19 +119,23 @@ export default function Home() {
             <div>
               <Heading text="If you can explain it to a person at a computer, you can ask for it here.">What you can ask for</Heading>
               <dl className="mt-6 divide-y">
-                {ASKS.map(([kind, text]) => (
-                  <div key={kind} className="grid gap-1 py-4 sm:grid-cols-[8.5rem_1fr] sm:gap-4"><dt className="text-sm font-semibold">{kind}</dt><dd className="text-sm leading-relaxed text-muted-foreground">{text}</dd></div>
+                {ASKS.map(([Icon, kind, text]) => (
+                  <div key={kind} className="grid grid-cols-[2.5rem_1fr] gap-x-4 py-4">
+                    <dt className="col-start-2 font-semibold">{kind}</dt>
+                    <dd className="col-start-2 mt-1 text-sm leading-relaxed text-muted-foreground">{text}</dd>
+                    <dd aria-hidden="true" className="col-start-1 row-span-2 row-start-1 grid size-10 place-items-center rounded-xl bg-accent text-link"><Icon className="size-4" /></dd>
+                  </div>
                 ))}
               </dl>
             </div>
             <Reveal><figure className="panel card-glow p-5 sm:p-6">
-              <p className="text-xs font-medium text-muted-foreground">Task</p>
+              <div className="flex items-center justify-between"><p className="text-xs font-medium text-muted-foreground">Task</p><Badge tone="good"><Check className="size-3.5" aria-hidden="true" />Completed in 13 s</Badge></div>
               <p className="mt-1 font-medium">Collect the title and price of the first 5 books on the page</p>
               <Table className="mt-4">
                 <TableHeader><TableRow><TableHead>Title</TableHead><TableHead className="text-right">Price</TableHead></TableRow></TableHeader>
                 <TableBody>{EXAMPLE.map(([title, price]) => <TableRow key={title}><TableCell>{title}</TableCell><TableCell className="text-right tabular-nums">{price}</TableCell></TableRow>)}</TableBody>
               </Table>
-              <figcaption className="mt-4 text-xs leading-relaxed text-muted-foreground">A real result from books.toscrape.com, a public practice shop. It took 13 seconds. Long titles are shortened the way the page shows them.</figcaption>
+              <figcaption className="mt-4 text-xs leading-relaxed text-muted-foreground">A real result from books.toscrape.com, a public practice shop. Long titles are shortened the way the page shows them.</figcaption>
             </figure></Reveal>
           </section>
 
@@ -132,24 +144,24 @@ export default function Home() {
             <Reveal className="mt-8 grid gap-4 md:grid-cols-3">
               {RULES.map(({ title, icon: Icon, tone, items }) => (
                 <div key={title} className="panel card-glow p-6">
-                  <h3 className="flex items-center gap-2 font-semibold"><Icon className={`size-4 ${tone}`} aria-hidden="true" />{title}</h3>
-                  <ul className="mt-3 space-y-2 text-sm leading-relaxed text-muted-foreground">{items.map((item) => <li key={item}>{item}</li>)}</ul>
+                  <h3 className="flex items-center gap-3 font-semibold"><span aria-hidden="true" className={cn("grid size-9 place-items-center rounded-xl", tone)}><Icon className="size-4" /></span>{title}</h3>
+                  <ul className="mt-4 divide-y text-sm leading-relaxed text-muted-foreground">{items.map((item) => <li key={item} className="py-2.5 last:pb-0">{item}</li>)}</ul>
                 </div>
               ))}
             </Reveal>
           </section>
 
           <section aria-label="For tasks that come back">
-            <Heading>For tasks that come back</Heading>
-            <Reveal as="dl" className="mt-8 grid gap-4 sm:grid-cols-2">
+            <Heading text="Set something up once and let it run without you.">For tasks that come back</Heading>
+            <Reveal className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {MORE.map(([title, text]) => (
-                <div key={title} className="panel card-glow p-6"><dt className="font-semibold">{title}</dt><dd className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{text}</dd></div>
+                <div key={title} className="panel card-glow p-5">{REPEAT_SCENES[title]}<h3 className="mt-5 font-semibold">{title}</h3><p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{text}</p></div>
               ))}
             </Reveal>
           </section>
 
           <section id="questions" aria-label="Questions" className="grid scroll-mt-8 gap-8 lg:grid-cols-[2fr_3fr]">
-            <Heading>Questions people ask first</Heading>
+            <Heading text="Short answers, including what it cannot do.">Questions people ask first</Heading>
             <div className="panel divide-y">
               {QUESTIONS.map(([question, answer]) => (
                 <details key={question} className="group px-5 sm:px-6">
@@ -162,27 +174,11 @@ export default function Home() {
         </main>
       </div>
       <footer className="border-t bg-card">
-        <div className="mx-auto max-w-6xl px-4 md:px-6 xl:px-8">
-          <div className="grid gap-10 py-12 md:grid-cols-[1fr_auto] md:py-14">
-            <div className="max-w-sm">
-              <Logo />
-              <p className="mt-4 text-sm leading-relaxed text-muted-foreground">Describe a task on the web in plain language. WebPilot does it in a real browser and brings back a checked report.</p>
-            </div>
-            <nav aria-label="Footer" className="grid grid-cols-2 gap-10 md:gap-20">
-              {FOOTER.map(([title, links]) => (
-                <div key={title}>
-                  <h2 className="text-sm font-semibold tracking-normal">{title}</h2>
-                  <ul className="mt-3 text-sm text-muted-foreground">
-                    {links.map(([href, label]) => <li key={href}><Link href={href} className="inline-block py-1.5 transition-colors hover:text-link pointer-coarse:py-3">{label}</Link></li>)}
-                  </ul>
-                </div>
-              ))}
-            </nav>
-          </div>
-          <div className="flex flex-wrap justify-between gap-x-8 gap-y-2 border-t py-6 text-xs text-muted-foreground">
-            <p>© 2026 WebPilot AI</p>
-            <p>Use it only on sites where you are allowed to automate tasks.</p>
-          </div>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-8 gap-y-2 px-4 py-4 text-[13px] text-muted-foreground md:px-6 xl:px-8">
+          <p>© 2026 WebPilot AI</p>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-5">
+            {[...SECTIONS, ["/login", "Sign in"]].map(([href, label]) => <Link key={href} href={href} className="py-1.5 transition-colors hover:text-foreground pointer-coarse:py-3">{label}</Link>)}
+          </nav>
         </div>
       </footer>
     </>

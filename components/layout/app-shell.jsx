@@ -126,7 +126,7 @@ function ApprovalBanner() {
   const elsewhere = data?.filter((a) => pathname !== `/dashboard/tasks/${a.taskId}`) ?? [];
   if (!elsewhere.length || pathname === "/dashboard") return null; // the overview lists them itself
   return (
-    <div role="status" className="panel animate-fade-up mb-6 flex items-center gap-3 px-5 py-3 text-sm">
+    <div role="status" className="panel animate-fade-up mb-6 flex items-center gap-3 px-5 py-3 text-sm ring-1 ring-warning/50">
       <Hand className="size-4 shrink-0 text-warning-text" aria-hidden="true" />
       <span className="flex-1">{elsewhere.length === 1 ? "A task needs your approval." : `${elsewhere.length} requests need your approval.`}</span>
       <Link className="link" href={`/dashboard/tasks/${elsewhere[0].taskId}`}>Review</Link>

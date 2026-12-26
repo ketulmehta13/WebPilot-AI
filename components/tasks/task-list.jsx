@@ -12,7 +12,7 @@ export function ListHead({ columns }) {
     </div>
   );
 }
-export const COLUMNS = { main: "min-w-0 flex-1", site: "w-44 truncate max-lg:hidden", date: "w-40", status: "w-32" };
+export const COLUMNS = { main: "min-w-0 flex-1", site: "w-44 truncate max-lg:hidden", date: "w-40", status: "w-36" };
 export const rowClass = "flex items-center gap-4 px-5 py-3.5 -outline-offset-2 transition-colors duration-150 hover:bg-muted";
 
 /** A table from 768 px on, cards below. */
@@ -33,7 +33,7 @@ export function TaskList({ tasks }) {
               </span>
               <span className={cn(COLUMNS.site, "text-[13px] text-muted-foreground")}>{host}</span>
               <span className={cn(COLUMNS.date, "text-[13px] text-muted-foreground tabular-nums max-md:hidden")}>{date}</span>
-              <span className="shrink-0 md:w-32"><TaskStatus status={task.status} /></span>
+              <span className="shrink-0 md:w-36"><TaskStatus status={task.status} /></span>
             </Link>
           </li>
         );

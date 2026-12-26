@@ -6,13 +6,13 @@ import { useDeferredValue, useState } from "react";
 import { Empty, LoadError, PageHeader, Pager, Rows } from "@/components/shared/states";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useResource } from "@/hooks/use-resource";
+import { cn } from "@/lib/utils";
 import { useLiveStore } from "@/store/live";
 import { statusLabel } from "./status";
 import { TaskList } from "./task-list";
 
-const FILTERS = ["completed", "failed", "cancelled"];
+const FILTERS = [["all", "All"], ["active", "In progress"], ...["completed", "failed", "cancelled"].map((s) => [s, statusLabel(s)])];
 
 export function TaskHistory({ initialSearch }) {
   const [page, setPage] = useState(1);
@@ -28,18 +28,16 @@ export function TaskHistory({ initialSearch }) {
     <div className="stagger space-y-6">
       <PageHeader title="History" />
       <div className="flex flex-wrap gap-3">
-        <div className="relative flex-1 max-sm:basis-full">
+        <div className="relative flex-1 max-lg:basis-full">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" aria-label="Search tasks" placeholder="Search tasks" value={q} maxLength={100} onChange={(e) => { setQ(e.target.value); setPage(1); }} className="pl-9.5" />
         </div>
-        <Select value={status} onValueChange={(v) => { setStatus(v); setPage(1); }}>
-          <SelectTrigger aria-label="Filter by status" className="w-44 max-sm:w-full"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
-            <SelectItem value="active">In progress</SelectItem>
-            {FILTERS.map((s) => <SelectItem key={s} value={s}>{statusLabel(s)}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-1 rounded-xl bg-secondary p-1">
+          {FILTERS.map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={status === value} onClick={() => { setStatus(value); setPage(1); }}
+              className={cn("rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11", status === value ? "bg-accent text-accent-foreground" : "text-foreground/75 hover:text-foreground")}>{label}</button>
+          ))}
+        </div>
       </div>
       {error && <LoadError error={error} onRetry={reload} />}
       {!data && loading && <Rows count={6} />}

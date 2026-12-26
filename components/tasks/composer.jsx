@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, ChevronDown, Loader2, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, ChevronDown, ListChecks, Loader2, Scale, Search, SlidersHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -20,9 +20,9 @@ import { createTaskSchema } from "@/lib/validations/task";
 const schema = z.object({ ...createTaskSchema.shape, allowedDomains: domainsText });
 
 const EXAMPLES = [
-  { label: "Compare plans", prompt: "Compare the current free plans of Vercel, Netlify and Cloudflare Pages: bandwidth, build minutes and limits on commercial use." },
-  { label: "Collect top stories", prompt: "Collect the title, points and link of the 10 top stories on Hacker News right now.", startUrl: "https://news.ycombinator.com" },
-  { label: "Look up a release", prompt: "Find the latest stable Python release, its release date and the three biggest changes in it.", startUrl: "https://www.python.org" },
+  { label: "Compare plans", icon: Scale, about: "Free plans of three hosting providers", prompt: "Compare the current free plans of Vercel, Netlify and Cloudflare Pages: bandwidth, build minutes and limits on commercial use." },
+  { label: "Collect top stories", icon: ListChecks, about: "The 10 top stories on Hacker News", prompt: "Collect the title, points and link of the 10 top stories on Hacker News right now.", startUrl: "https://news.ycombinator.com" },
+  { label: "Look up a release", icon: Search, about: "The latest Python and what changed", prompt: "Find the latest stable Python release, its release date and the three biggest changes in it.", startUrl: "https://www.python.org" },
 ];
 const IDEAS = [
   "Compare the free plans of three hosting providers",
@@ -90,6 +90,7 @@ export function TaskComposer() {
         <label htmlFor={id} className="sr-only">What should be done?</label>
         <Textarea
           {...prompt} id={id} ref={(node) => { registerPrompt(node); box.current = node; }}
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !isSubmitting) { e.preventDefault(); submit(); } }}
           rows={4} autoFocus placeholder="Describe the result you want"
           aria-invalid={errors.prompt ? true : undefined} aria-describedby={errors.prompt ? `${id}-error` : undefined}
           className="min-h-32 resize-none border-0 bg-transparent px-3 py-2 text-base focus-visible:ring-0 md:text-base dark:bg-transparent"
@@ -114,12 +115,19 @@ export function TaskComposer() {
           </Button>
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-        {EXAMPLES.map((example) => (
-          <Button key={example.label} type="button" variant="outline" size="sm" className="rounded-full font-normal" onClick={() => fillExample(example)}>{example.label}</Button>
+      <p className="mt-4 text-center text-xs text-muted-foreground">The agent asks before it buys, sends, submits or deletes anything.<span className="pointer-coarse:hidden"> Press Ctrl + Enter to start.</span></p>
+      <h2 className="mt-10 text-sm font-semibold">Or start from an example</h2>
+      <ul className="mt-3 grid gap-3 sm:grid-cols-3">
+        {EXAMPLES.map(({ icon: Icon, ...example }) => (
+          <li key={example.label}>
+            <button type="button" onClick={() => fillExample(example)} className="panel card-hover flex size-full flex-col items-start p-4 text-left">
+              <Icon className="size-4 text-link" aria-hidden="true" />
+              <span className="mt-3 block text-sm font-medium">{example.label}</span>
+              <span className="mt-1 block text-[13px] leading-snug text-muted-foreground">{example.about}</span>
+            </button>
+          </li>
         ))}
-      </div>
-      <p className="mt-4 text-center text-xs text-muted-foreground">The agent asks before it buys, sends, submits or deletes anything.</p>
+      </ul>
     </form>
   );
 }

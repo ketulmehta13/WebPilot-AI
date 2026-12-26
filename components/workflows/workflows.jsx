@@ -17,6 +17,9 @@ import { describeSchedule } from "@/lib/schedule";
 import { ScheduleForm } from "./schedule-form";
 import { WorkflowForm } from "./workflow-form";
 
+/** A task template with its blanks marked. */
+const Template = ({ text }) => text.split(/\{\{\s*(\w+)\s*\}\}/).map((part, i) => (i % 2 ? <span key={i} className="rounded bg-accent px-1.5 py-0.5 text-accent-foreground">{part}</span> : part));
+
 export function Workflows() {
   const [page, setPage] = useState(1);
   const { data, error, reload } = useResource(`/workflows?page=${page}`);
@@ -45,7 +48,7 @@ export function Workflows() {
                   <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-link"><Repeat className="size-4" /></span>
                   <h2 className="min-w-0 text-base font-semibold break-words">{w.name}</h2>
                 </div>
-                <p className="line-clamp-2 text-sm text-muted-foreground">{w.description || w.promptTemplate}</p>
+                <p className="line-clamp-2 text-sm text-muted-foreground">{w.description || <Template text={w.promptTemplate} />}</p>
                 <p className="mt-2 text-xs text-muted-foreground">{w.runCount ? <>Run {w.runCount} {w.runCount === 1 ? "time" : "times"}, last <DateTime value={w.lastRunAt} /></> : "Not run yet"}</p>
                 {w.schedule && (
                   <p className="mt-3 text-sm">
@@ -56,8 +59,8 @@ export function Workflows() {
                 {w.schedule?.lastError && <p className="mt-1 text-xs text-warning-text">{w.schedule.lastError}</p>}
               </div>
               <div className="flex items-center gap-1">
-              <Button size="sm" variant="secondary" className="mr-auto" onClick={() => setDialog({ type: "run", workflow: w })}><Play />Run</Button>
-              <Button size="icon-sm" variant="ghost" aria-label={`Schedule ${w.name}`} onClick={() => setDialog({ type: "schedule", workflow: w })}><CalendarClock /></Button>
+              <Button size="sm" onClick={() => setDialog({ type: "run", workflow: w })}><Play />Run</Button>
+              <Button size="sm" variant="ghost" className="mr-auto" aria-label={`Schedule ${w.name}`} onClick={() => setDialog({ type: "schedule", workflow: w })}><CalendarClock />Schedule</Button>
               <Button size="icon-sm" variant="ghost" aria-label={`Edit ${w.name}`} onClick={() => setDialog({ type: "edit", workflow: w })}><Pencil /></Button>
               <Button size="icon-sm" variant="ghost" aria-label={`Delete ${w.name}`} onClick={() => remove(w)}><Trash2 /></Button>
               </div>

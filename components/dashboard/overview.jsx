@@ -7,6 +7,7 @@ import { StatCards } from "@/components/shared/stat-cards";
 import { TaskStatus } from "@/components/tasks/status";
 import { TaskList } from "@/components/tasks/task-list";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { useResource } from "@/hooks/use-resource";
 import { isTerminal } from "@/lib/constants";
 import { useLiveStore } from "@/store/live";
@@ -29,15 +30,15 @@ function Section({ title, action, children }) {
 
 function Waiting({ tasks }) {
   return (
-    <ul className="panel divide-y">
+    <ul className="panel divide-y ring-1 ring-warning/50">
       {tasks.map((task) => (
         <li key={task.id} className="flex items-center gap-4 px-5 py-3.5">
-          <Hand className="size-4 shrink-0 text-warning-text" aria-hidden="true" />
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-warning/12 text-warning-text"><Hand className="size-4" /></span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">{task.title}</span>
             {task.currentAction && <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{task.currentAction}</span>}
           </span>
-          <Button asChild size="sm" variant="secondary"><Link href={`/dashboard/tasks/${task.id}`}>Review<span className="sr-only">: {task.title}</span></Link></Button>
+          <Button asChild size="sm"><Link href={`/dashboard/tasks/${task.id}`}>Review<span className="sr-only">: {task.title}</span></Link></Button>
         </li>
       ))}
     </ul>
@@ -50,9 +51,10 @@ function Running({ tasks }) {
       {tasks.map((task) => (
         <li key={task.id}>
           <Link href={`/dashboard/tasks/${task.id}`} className="panel card-hover block p-5">
-            <TaskStatus status={task.status} />
+            <span className="flex items-center justify-between"><TaskStatus status={task.status} /><span className="text-xs text-muted-foreground tabular-nums">{task.progress}%</span></span>
             <span className="mt-3 block truncate text-sm font-medium">{task.title}</span>
             <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{task.currentAction ?? "Waiting to start"}</span>
+            <Progress value={task.progress} aria-label={`Progress of ${task.title}`} className="mt-4 h-1.5" />
           </Link>
         </li>
       ))}
