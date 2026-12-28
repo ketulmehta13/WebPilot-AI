@@ -154,11 +154,22 @@ class BrowserSession:
         try:
             response = await self.page.goto(url, wait_until="domcontentloaded")
         except TimeoutError as error:
+            await self._stop_loading()
             raise ActionError("The page took too long to load.") from error
         except Error as error:
             raise ActionError(f"The page could not be opened ({_reason(error)}).") from error
         if response and (reason := response.headers.get(BLOCKED_HEADER)):
             raise PolicyViolation(f"The page could not be opened: {reason}.")
+
+    async def _stop_loading(self) -> None:
+        """An unanswered request would otherwise keep blocking the tab, and with it every later step."""
+        try:
+            async with asyncio.timeout(5):
+                session = await self.page.context.new_cdp_session(self.page)
+                await session.send("Page.stopLoading")
+                await session.detach()
+        except (Error, builtins.TimeoutError) as error:
+            log.warning("Could not stop a page load: %s", type(error).__name__)
 
     async def observe(self) -> Observation:
         """Read the current page. Leaves it, and raises, if a redirect led outside the policy."""
@@ -172,8 +183,9 @@ class BrowserSession:
         for state, timeout in (("domcontentloaded", 10_000), ("networkidle", 2_500)):
             try:
                 await self.page.wait_for_load_state(state, timeout=timeout)
-            except TimeoutError:
-                pass  # some pages never go idle
+            except TimeoutError:  # some pages never go idle, which is fine
+                if state == "domcontentloaded":
+                    await self._stop_loading()
         url = self.page.url
         if url.startswith("chrome-error:"):
             return Observation(url="about:blank", text="The browser is showing an error page: nothing was loaded.")

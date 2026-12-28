@@ -270,6 +270,16 @@ async def test_a_browser_that_keeps_crashing_ends_the_task_with_a_reason(store, 
     assert last["error"]["code"] == "BROWSER_CRASHED" and "crashed several times" in last["error"]["message"]
 
 
+async def test_a_site_that_never_answers_does_not_block_the_browser(store, settings, spec, site, monkeypatch):
+    monkeypatch.setattr("app.browser.session.NAVIGATION_TIMEOUT", 2_000)
+    model = scripted(step("navigate", url=f"{site}/bikes"), step("extract"), step("finish"), Extraction=[BIKES])
+    async with asyncio.timeout(25):
+        await runner(store, settings, model).run(spec(startUrl=f"{site}/never"))
+    assert [e["message"] for e in await events(store, "error")] == ["The start page did not open"]
+    assert (await store.meta(TASK_ID))["final"] == "completed"
+    assert len((await store.result(TASK_ID))["rows"]) == 2
+
+
 async def test_says_why_the_start_page_did_not_open(store, settings, spec):
     failed = {"status": "failed", "summary": "Nothing was found.", "issues": [], "more_work": ""}
     model = scripted(step("finish"), Verdict=[failed])

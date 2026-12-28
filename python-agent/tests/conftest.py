@@ -1,5 +1,6 @@
 import asyncio
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import fakeredis
@@ -41,6 +42,8 @@ class Site(BaseHTTPRequestHandler):
             self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/bikes")
             self.end_headers()
             return
+        if path == "/never":
+            time.sleep(60)
         body = PAGES.get(path, f"<title>Page</title><p>{path}</p>").encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html")
@@ -59,6 +62,7 @@ class Site(BaseHTTPRequestHandler):
 @pytest.fixture(scope="session")
 def site():
     server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://localhost:{server.server_port}"
     server.shutdown()
