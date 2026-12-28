@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Pause, Play, Plus, RotateCw, Trash2 } from "lucide-react";
+import { Ban, Pause, Play, Plus, RotateCw, Trash2, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +9,9 @@ import { RouteLine } from "@/components/agents/route-line";
 import { BrowserViewport } from "@/components/browser/viewport";
 import { DateTime } from "@/components/shared/date-time";
 import { LoadError } from "@/components/shared/states";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { useTask } from "@/hooks/use-task";
@@ -38,6 +40,8 @@ export function TaskView({ id }) {
   if (!detail) return error ? <LoadError error={error} onRetry={refresh} /> : <Loading />;
   const { task, executions, approvals, session, result, changes } = detail;
   const finished = isTerminal(task.status);
+  const quick = task.mode === "quick";
+  const hasLeft = !quick || task.plan; // Quick mode has no browser picture
   const waiting = approvals.find((a) => a.status === "pending");
 
   return (
@@ -46,6 +50,7 @@ export function TaskView({ id }) {
         <div className="min-w-0 flex-1 basis-80">
           <h1 className="text-title break-words">{task.title}</h1>
           <p className="mt-1 text-sm text-muted-foreground">Created <DateTime value={task.createdAt} /></p>
+          {quick && <p className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground"><Badge tone="active"><Zap className="size-3.5" aria-hidden="true" />Quick mode</Badge>The full engine was offline, so pages were read without a browser.</p>}
         </div>
         <Controls task={task} refresh={refresh} />
       </header>
@@ -53,7 +58,7 @@ export function TaskView({ id }) {
       {error && <LoadError error={error} onRetry={refresh} />}
       {task.dispatchError && task.status === "pending" && (
         <p role="alert" className="panel p-5 text-sm">
-          The task is saved but has not started. {task.dispatchError} Use “Send again” when the engine is back.
+          The task is saved but has not started. {task.dispatchError} It starts by itself once the engine is back.
         </p>
       )}
       {waiting && !finished && <ApprovalCard key={waiting.id} approval={waiting} onDecided={refresh} />}
@@ -73,11 +78,11 @@ export function TaskView({ id }) {
         <RouteLine executions={executions} current={task.currentAgent} />
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-        <div className="space-y-6">
-          <BrowserViewport taskId={task.id} screenshotId={session?.screenshotId} url={session?.url ?? task.currentUrl} title={session?.title} />
+      <div className={cn("grid gap-6", hasLeft && "lg:grid-cols-[3fr_2fr]")}>
+        {hasLeft && <div className="space-y-6">
+          {!quick && <BrowserViewport taskId={task.id} screenshotId={session?.screenshotId} url={session?.url ?? task.currentUrl} title={session?.title} />}
           {task.plan && <PlanPanel plan={task.plan} />}
-        </div>
+        </div>}
         <EventLog events={events} live={!finished} />
       </div>
       {task.prompt !== task.title && (
@@ -163,7 +168,7 @@ function Controls({ task, refresh }) {
   return (
     <div className="flex flex-wrap gap-2">
       {task.status === "pending" && task.dispatchError && <Button disabled={busy} onClick={() => act("retry")}><RotateCw />Send again</Button>}
-      {["queued", "running"].includes(task.status) && <Button variant="outline" disabled={busy} onClick={() => act("pause", "Pausing after the current step")}><Pause />Pause</Button>}
+      {task.mode !== "quick" && ["queued", "running"].includes(task.status) && <Button variant="outline" disabled={busy} onClick={() => act("pause", "Pausing after the current step")}><Pause />Pause</Button>}
       {task.status === "paused" && <Button disabled={busy} onClick={() => act("resume")}><Play />Resume</Button>}
       <Button variant="outline" disabled={busy} onClick={() => act("cancel", "Cancelling")}><Ban />Cancel task</Button>
     </div>

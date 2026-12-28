@@ -25,6 +25,8 @@ const schema = new Schema(
     },
 
     status: { type: String, enum: TASK_STATUSES, default: "pending" },
+    // "quick": the web app reads the pages itself. "browser": Quick mode found that it needs the engine.
+    mode: { type: String, enum: ["quick", "browser", null], default: null },
     progress: { type: Number, min: 0, max: 100, default: 0 },
     currentAgent: { type: String, default: null },
     currentAction: { type: String, maxlength: 500, default: null },

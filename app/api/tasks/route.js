@@ -2,6 +2,8 @@ import { route } from "@/lib/route";
 import { createTaskSchema, idempotencyKey, listTasksSchema } from "@/lib/validations/task";
 import { createTask, listTasks } from "@/services/task.service";
 
+export const maxDuration = 180; // Quick mode works on after the answer is sent
+
 export const GET = route(({ userId, query }) => listTasks(userId, listTasksSchema.parse(query)));
 
 export const POST = route(

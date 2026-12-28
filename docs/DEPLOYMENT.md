@@ -82,6 +82,7 @@ To handle more tasks, add instances; they share the queue. You can also run API 
    | `AGENT_SERVICE_URL` | Address of the engine |
    | `AGENT_SERVICE_SECRET` | Same value as in the engine |
    | `REALTIME_API_KEY`, `REALTIME_API_SECRET` | From step 3, if used |
+   | `GEMINI_API_KEY` | Optional. Switches on Quick mode, which does reading tasks while the engine is unreachable. All users share this key and its limit |
    | `SMTP_URL`, `EMAIL_FROM` | Any mail provider, for example `smtps://user:password@smtp.example.com:465` and `WebPilot <no-reply@example.com>`. Write special characters in the user name or password URL-encoded. Without them, password reset and emails are off |
 
 3. Choose a function region near the Atlas cluster.
@@ -96,6 +97,7 @@ Create an account and run: *Collect the titles of the 5 top stories*, with start
 | Symptom | Likely cause |
 |---|---|
 | Task stays on "Not sent yet" | `AGENT_SERVICE_URL` is wrong or the engine is down. Use "Send again" after fixing it |
+| Tasks run in "Quick mode" although the engine should be on | The web app cannot reach the engine: check `AGENT_SERVICE_URL` |
 | Task stays on "Queued" | No worker is running, or callbacks fail: look for `Callback for ... failed` in the engine log |
 | Scheduled workflows do not start | The engine log shows `Schedule check failed`: `WEB_APP_URL` is wrong or the secrets differ |
 | No emails arrive | See the web app log for `[email]`: wrong `SMTP_URL`, or the provider refuses the sender address |

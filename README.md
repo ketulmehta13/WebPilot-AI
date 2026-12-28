@@ -12,7 +12,7 @@ Browser ──► Next.js on Vercel ──signed request──► Python agent e
 ```
 
 1. The web app validates a task, stores it in MongoDB and sends it to the engine. The task id is the idempotency key.
-2. The engine queues it in Redis and answers immediately. No long-running work happens in a Vercel function.
+2. The engine queues it in Redis and answers immediately. No long-running work happens in a Vercel function, apart from [Quick mode](#quick-mode) with its limit of 2.5 minutes.
 3. A worker runs the agents and records events in Redis. They are delivered to `/api/webhooks/agent`, signed, in order and with retries.
 4. The web app stores each event and notifies open pages through Ably. Without Ably keys, pages poll every 2 seconds.
 
@@ -32,6 +32,17 @@ If a worker dies, another one continues from the last checkpoint after about a m
 | Verifier | Judges the result against the evidence |
 | Recovery | Tries another way, makes a new plan, or stops |
 | Reporter | Writes the report |
+
+## Quick mode
+
+Without the engine, the web app can still do reading tasks by itself. It is on when `GEMINI_API_KEY` is set for the web app, and it only steps in when the engine cannot be reached.
+
+- **It can** collect data from pages, compare and summarise them, answer questions, and follow links: up to 4 pages at a time, 3 times per task.
+- **It cannot** press buttons, type, sign in, buy or send, take screenshots, or read sites that need a real browser. Such tasks keep waiting and are sent to the engine when it is back, for up to a day.
+- It does not step in for users who chose Anthropic or OpenAI, or approval of every step.
+- Schedules are started by the engine, so they do not run while it is off.
+
+Pages are downloaded under the same address rules as in the engine: public addresses only, checked again on every redirect. Table values that are not on a page word for word are reported in the result. The code is in `services/quick.service.js` and `lib/read-page.js`.
 
 ## Run it locally
 
@@ -99,7 +110,7 @@ To try the whole product without an AI key, start `python -m tests.e2e_engine` i
 - **Accounts:** HTTP-only session cookie, only its HMAC is stored; scrypt passwords; origin check on writes; rate limits in MongoDB. Every query is scoped to the signed-in user.
 - **Email links:** password reset (1 hour) and address confirmation (24 hours) work once; only an HMAC of each is stored. A reset signs out every device. The form does not reveal which addresses have an account.
 - **User data:** users can download their data and delete their account in Settings. Deleting removes everything from MongoDB at once; the engine's working copy in Redis expires within 3 days.
-- **Between services:** HMAC-SHA256 over timestamp, method, path and body, valid for 5 minutes. AI keys exist only in the engine.
+- **Between services:** HMAC-SHA256 over timestamp, method, path and body, valid for 5 minutes. AI keys exist only on the servers: in the engine and, for Quick mode, in the web app's environment variables.
 - **Approvals:** fixed rules, not the model, decide that purchases, form submissions, messages and deletions need approval. So does opening an address the model wrote itself if it could carry data to an unfamiliar site. An approval counts only for the exact button you saw. Passwords, card data and files are never filled in.
 - **Browser:** each task has its own Chromium. All its traffic passes a proxy that refuses private network addresses and blocked sites, including after redirects.
 - **Prompt injection:** page text is fenced as untrusted, and the rules above hold even if the model is fooled. For sensitive work, also set an allowlist of sites.

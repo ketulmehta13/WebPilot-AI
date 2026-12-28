@@ -133,9 +133,11 @@ Fixed on the way:
 - Dashboard: progress on running tasks, approvals stand out, one-click status filters in History, example cards and Ctrl + Enter on New task, a labelled Schedule button and marked blanks in Workflows.
 - Web app live on Vercel at https://webpilot-helpers.vercel.app with Vercel Web Analytics. Everything after `#` or `?` is removed from the reported addresses, because reset links carry their secret there. The engine runs on a personal computer behind an ngrok address for now, so live tasks only run while that computer is on. First live task: completed and verified in 28 seconds.
 - MongoDB Atlas: connected with a user limited to the `webpilot` database, indexes created, sign-in checked from the local app.
+- Quick mode: while the engine is off, the web app does reading tasks itself with Gemini, within 2.5 minutes. Tasks that need a browser wait for the engine. Tried with real pages and Gemini from a local test: Hacker News, books.toscrape.com with a followed link, Wikipedia and react.dev all completed in 5 to 9 seconds; a shopping task was correctly left for the engine. 18 new tests.
 
 ## Not verified yet
 
+- Quick mode on the live site. It needs `GEMINI_API_KEY` in Vercel.
 - Sending through a real mail provider such as Gmail.
 - Live runs with Anthropic and OpenAI. Only their request format was checked, against a local stand-in.
 - Ably and a hosted engine. These need accounts.

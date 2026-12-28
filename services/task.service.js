@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { ACTIVE_STATUSES, isTerminal } from "@/lib/constants";
 import { env } from "@/lib/env";
 import { compareResults } from "@/lib/diff";
@@ -7,6 +8,7 @@ import {
   AgentExecution, ApprovalRequest, BrowserSession, Screenshot, Task, TaskEvent, TaskResult, UsageRecord, User, UserMemory,
 } from "@/models";
 import * as agent from "./agent.service";
+import { canRunQuick, closeStalledQuickTasks, runQuickTask } from "./quick.service";
 
 const id = (value) => (value ? String(value) : null);
 
@@ -24,6 +26,7 @@ export function publicTask(t) {
       maxSteps: t.policy.maxSteps,
     },
     status: t.status,
+    mode: t.mode ?? null,
     progress: t.progress,
     currentAgent: t.currentAgent,
     currentAction: t.currentAction,
@@ -74,8 +77,18 @@ async function dispatch(task) {
       memories: memories.map((m) => m.content),
     });
   } catch (error) {
+    if (error.code === "AGENT_UNAVAILABLE" && canRunQuick(task)) {
+      const claimed = await Task.findOneAndUpdate(
+        { _id: task._id, status: "pending" },
+        { status: "running", mode: "quick", startedAt: new Date(), currentAction: "Starting in Quick mode", dispatchError: null },
+        { returnDocument: "after" },
+      ).lean();
+      if (claimed) after(() => runQuickTask(claimed, memories.map((m) => m.content)));
+      return claimed ?? Task.findById(task._id).lean();
+    }
     // The task stays "pending" and can be retried; a lost response is harmless because of the idempotency key.
-    return Task.findByIdAndUpdate(task._id, { dispatchError: error.message }, { returnDocument: "after" }).lean();
+    const dispatchError = task.mode === "browser" ? task.dispatchError : error.message;
+    return Task.findByIdAndUpdate(task._id, { dispatchError }, { returnDocument: "after" }).lean();
   }
   // A callback may already have moved the task on, so only advance it from "pending".
   await Task.updateOne({ _id: task._id, status: "pending" }, { status: "queued" });
@@ -89,6 +102,7 @@ export async function createTask(user, { prompt, startUrl = null, allowedDomains
     const existing = await Task.findOne({ user: user._id, idempotencyKey }).lean();
     if (existing) return publicTask(existing);
   }
+  await closeStalledQuickTasks(user._id);
   const max = env().MAX_ACTIVE_TASKS_PER_USER;
   const tooMany = () =>
     new AppError(409, "TOO_MANY_ACTIVE", `You already have ${max} active tasks. Wait for one to finish or cancel it.`);
@@ -137,6 +151,7 @@ export async function resendPendingTasks(now) {
 }
 
 export async function listTasks(userId, { page, limit, status, workflow, q }) {
+  await closeStalledQuickTasks(userId);
   const filter = { user: userId };
   if (status) filter.status = status === "active" ? { $in: ACTIVE_STATUSES } : status;
   if (workflow) filter.workflow = workflow;
@@ -150,6 +165,7 @@ export async function listTasks(userId, { page, limit, status, workflow, q }) {
 
 /** Everything the live view needs apart from the event stream. */
 export async function getTaskDetail(userId, taskId) {
+  await closeStalledQuickTasks(userId);
   const task = await ownedTask(userId, taskId);
   const [executions, approvals, session, result] = await Promise.all([
     AgentExecution.find({ task: taskId, user: userId }).sort({ startedAt: 1 }).limit(500).lean(),
@@ -223,6 +239,11 @@ export async function deleteTask(userId, taskId) {
 }
 
 async function cancelTask(task) {
+  if (task.mode === "quick") {
+    // Quick mode looks at the status before each step and stops.
+    await Task.updateOne({ _id: task._id, status: "running" }, { status: "cancelled", finishedAt: new Date(), currentAgent: null, currentAction: null });
+    return;
+  }
   try {
     await agent.controlTask(id(task._id), "cancel");
   } catch (error) {
@@ -242,7 +263,8 @@ export async function runTaskAction(userId, taskId, action) {
   else if (action === "retry") {
     if (task.status !== "pending") throw new AppError(409, "ALREADY_SENT", "The agent engine already has this task.");
     await dispatch(task);
-  } else await agent.controlTask(taskId, action);
+  } else if (task.mode === "quick") throw new AppError(409, "CONFLICT", "A task in Quick mode cannot be paused.");
+  else await agent.controlTask(taskId, action);
   // Pause, resume and cancel show up through the engine's own status callback.
   return publicTask(await ownedTask(userId, taskId));
 }

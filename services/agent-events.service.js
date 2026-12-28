@@ -15,11 +15,12 @@ const upsert = { upsert: true };
  * upserts are keyed by engine ids, and the task document only moves forward in `lastSeq`.
  * Returns `stop: true` when the engine should abandon the task.
  */
-export async function applyAgentEvents({ taskId, events }) {
-  const task = await Task.findById(taskId).select("user status lastSeq scheduled title prompt startUrl createdAt").lean();
+export async function applyAgentEvents({ taskId, events }, { quick = false } = {}) {
+  const task = await Task.findById(taskId).select("user status lastSeq mode scheduled title prompt startUrl createdAt").lean();
   if (!task || (isTerminal(task.status) && task.lastSeq === 0)) {
     return { stop: true, lastSeq: 0 }; // deleted, or cancelled before the engine accepted it
   }
+  if (task.mode === "quick" && !quick) return { stop: true, lastSeq: 0 }; // the web app took it over while the engine was unreachable
   const ordered = [...events].sort((a, b) => a.seq - b.seq);
   for (const event of ordered) await applyEvent(task, event);
   if (task.scheduled && (await queueEmails(task, ordered))) after(() => deliverNotifications());

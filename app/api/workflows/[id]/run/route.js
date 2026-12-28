@@ -4,6 +4,8 @@ import { idempotencyKey } from "@/lib/validations/task";
 import { runWorkflowSchema } from "@/lib/validations/workflow";
 import { runWorkflow } from "@/services/workflow.service";
 
+export const maxDuration = 180; // Quick mode works on after the answer is sent
+
 export const POST = route(
   ({ user, params, input, request }) =>
     runWorkflow(user, objectId.parse(params.id), input, idempotencyKey.parse(request.headers.get("idempotency-key") ?? undefined)),
