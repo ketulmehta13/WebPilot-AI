@@ -65,10 +65,12 @@ def create_app(settings: Settings | None = None, store: Store | None = None, run
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        jobs = [asyncio.create_task(Dispatcher(store, settings).run()), asyncio.create_task(Scheduler(store, settings).run())]
+        jobs = []
         if settings.run_worker:
             worker = Worker(store, runner or Runner(store, settings), settings.worker_concurrency)
+            await worker.report()  # before the first call to the web app, which passes it on
             jobs.append(asyncio.create_task(worker.run()))
+        jobs += [asyncio.create_task(Dispatcher(store, settings).run()), asyncio.create_task(Scheduler(store, settings).run())]
         for job in jobs:
             job.add_done_callback(_exit_if_crashed)
         yield

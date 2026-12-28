@@ -4,21 +4,25 @@ import time
 
 import httpx
 import pytest
+from pydantic import SecretStr
 from fastapi.testclient import TestClient
 
 from app.browser.policy import NetworkPolicy, is_public
 from app.browser.proxy import EgressProxy, _pipe
-from app.errors import PolicyViolation
+from app.errors import PolicyViolation, TaskFailed
 from app.main import create_app
 from app.services.dispatcher import CALLBACK_PATH, Dispatcher
-from app.services.llm import explain
+from app.config import Settings
+from app.services import llm
+from app.services.llm import LLM, classify, explain
 from app.services.runner import Runner
 from app.services.scheduler import TICK_PATH, Scheduler
 from app.services.store import QUEUE, UNDELIVERED
 from app.services.worker import MAX_ATTEMPTS, Worker
 from app.signing import signature_headers, verify_signature
 from app.tools.risk import assess, assess_navigation, has_card_number
-from tests.conftest import SECRET, TASK_ID
+from tests.conftest import PLAN, SECRET, TASK_ID, scripted
+from app.agents.planner import Plan
 
 
 # ── signing ──────────────────────────────────────────────────────────────────
@@ -281,12 +285,41 @@ async def test_engine_instances_share_one_schedule_check(store, settings):
 
     def web_app(request: httpx.Request) -> httpx.Response:
         assert verify_signature(SECRET, request.headers, "POST", TICK_PATH, request.content)
-        calls.append(request.url.path)
+        calls.append(json.loads(request.content))
         return httpx.Response(200, json={})
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(web_app))
+    settings.gemini_api_key, settings.default_provider = SecretStr("k"), "gemini"
+    await Worker(store, None, 2).report()
+    busy = Worker(store, None, 3)
+    busy.running = 1
+    await busy.report()
     results = await asyncio.gather(*(Scheduler(store, settings, client).tick() for _ in range(3)))
-    assert sorted(results) == [False, False, True] and len(calls) == 1
+    assert sorted(results) == [False, False, True]
+    assert calls == [{"workers": 2, "running": 1, "capacity": 5, "provider": "gemini"}]
+
+
+async def test_a_stopped_worker_is_not_reported_any_more(store):
+    worker = Worker(store, None, 1)
+    job = asyncio.create_task(worker.run())
+    async with asyncio.timeout(5):
+        while not await store.workers():
+            await asyncio.sleep(0.02)
+    assert 0 < await store.redis.ttl(f"wp:worker:{worker.id}") <= 90
+    job.cancel()
+    await asyncio.gather(job, return_exceptions=True)
+    assert await store.workers() == []
+
+
+def test_the_number_of_parallel_tasks_can_be_set_by_either_name(monkeypatch):
+    make = lambda: Settings(_env_file=None, agent_service_secret=SECRET).worker_concurrency  # noqa: E731
+    monkeypatch.delenv("MAX_CONCURRENT_TASKS", raising=False)
+    monkeypatch.delenv("WORKER_CONCURRENCY", raising=False)
+    assert make() == 2
+    monkeypatch.setenv("WORKER_CONCURRENCY", "3")
+    assert make() == 3
+    monkeypatch.setenv("MAX_CONCURRENT_TASKS", "4")
+    assert make() == 4
 
 
 # ── callbacks ────────────────────────────────────────────────────────────────
@@ -330,28 +363,80 @@ async def test_missing_api_key_fails_clearly(store, settings, spec):
 
 
 # ── AI providers ─────────────────────────────────────────────────────────────
-@pytest.mark.parametrize(("name", "expected"), [
-    ("ConnectError", "could not reach gemini"), ("APIConnectionError", "could not reach gemini"), ("ReadTimeout", "not responding"),
-])
-def test_unreachable_providers_are_explained(name, expected):
-    cause = type(name, (Exception,), {})("getaddrinfo failed: secret.host")
-    message = explain(cause, "gemini", "some-model")
-    assert expected in message
-    assert "secret" not in message
+def provider_error(kind="Exception", text="secret account detail", **attributes):
+    error = type(kind, (Exception,), {})(text)
+    for name, value in attributes.items():
+        setattr(error, name, value)
+    return error
 
 
-@pytest.mark.parametrize(("attribute", "status", "expected"), [
-    ("code", 503, "overloaded"), ("status_code", 529, "overloaded"), ("status_code", 429, "usage limit"),
-    ("status_code", 401, "API key"), ("code", 404, "no model named"), ("code", "invalid_request", "returned an error"),
+@pytest.mark.parametrize(("error", "kind"), [
+    (provider_error("ConnectError"), "unreachable"), (provider_error("APIConnectionError"), "unreachable"),
+    (provider_error("ReadTimeout"), "silent"), (TimeoutError(), "silent"),
+    (provider_error(code=503), "overloaded"), (provider_error(status_code=529), "overloaded"), (provider_error(status_code=429), "limit"),
+    (provider_error(status_code=401), "bad_key"), (provider_error(text="API key not valid. secret", code=400), "bad_key"),
+    (provider_error(code=404), "no_model"), (provider_error(code=400), "other"), (provider_error(code="invalid_request"), "other"),
 ])
-def test_provider_errors_are_explained(attribute, status, expected):
-    cause = Exception("secret account detail")
-    setattr(cause, attribute, status)
+def test_provider_errors_are_recognised_and_explained(error, kind):
     wrapper = RuntimeError("wrapped")
-    wrapper.__cause__ = cause
-    for error in (cause, wrapper):
-        message = explain(error, "gemini", "some-model")
-        assert expected in message and "secret" not in message
+    wrapper.__cause__ = error
+    assert classify(error) == classify(wrapper) == kind
+    message = explain(kind, "gemini")
+    assert "gemini" in message and "secret" not in message
+
+
+class FlakyModel:
+    """Raises the given errors first, then answers."""
+
+    def __init__(self, *errors):
+        self.errors, self.calls = list(errors), 0
+
+    def with_structured_output(self, schema, **kwargs):
+        model, answer = self, scripted().with_structured_output(schema, **kwargs)
+
+        class Runnable:
+            async def ainvoke(self, messages):
+                model.calls += 1
+                if model.errors:
+                    error = model.errors.pop(0)
+                    if error == "hang":
+                        await asyncio.sleep(60)
+                    raise error
+                return await answer.ainvoke(messages)
+
+        return Runnable()
+
+
+@pytest.fixture
+def fast(monkeypatch):
+    monkeypatch.setattr(llm, "RETRIES", {kind: tuple(0 for _ in waits) for kind, waits in llm.RETRIES.items()})
+    monkeypatch.setattr(llm, "ANSWER_SECONDS", {"gemini": 0.2})
+    monkeypatch.setattr(llm, "SLOW_SECONDS", 0.05)
+
+
+async def test_ai_calls_are_repeated_when_that_can_help(fast):
+    said = []
+
+    async def say(message):
+        said.append(message)
+
+    model = FlakyModel(provider_error(status_code=429), provider_error(code=503), "hang")
+    client = LLM(model, "gemini", "m")
+    client.say = say
+    assert (await client.ask(Plan, "", "")).objective == PLAN["objective"]
+    assert model.calls == 4
+    assert [m.split(".")[0] for m in said] == ["The AI limit is reached", "The AI is slow to answer"]
+
+
+@pytest.mark.parametrize(("error", "calls", "expected"), [
+    (provider_error(status_code=401), 1, "did not accept"), (provider_error(status_code=429), 4, "used up"),
+    (provider_error(code=500), 3, "overloaded"), ("hang", 2, "did not answer in time"),
+])
+async def test_ai_calls_are_given_up_with_a_reason(fast, error, calls, expected):
+    model = FlakyModel(*[error] * 10)
+    with pytest.raises(TaskFailed, match=expected):
+        await LLM(model, "gemini", "m").ask(Plan, "", "")
+    assert model.calls == calls
 
 
 async def test_proxy_survives_a_connection_closed_early():

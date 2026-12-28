@@ -15,6 +15,10 @@ class TaskParked(Exception):
     """The task waits for the user, paused or for an approval, without holding a browser and a worker slot."""
 
 
+class BrowserCrashed(Exception):
+    """The browser, or the tab in it, is gone. The task can go on from its last checkpoint in a new one."""
+
+
 class ActionError(Exception):
     """A browser action did not work. The agents can react to it."""
 

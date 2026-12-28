@@ -3,11 +3,14 @@
 import asyncio
 
 import pytest
+from playwright.async_api import Error as PlaywrightError
 
 from app.browser.policy import NetworkPolicy
 from app.browser.session import BrowserSession
 from app.errors import ActionError
+from app.graph.context import RunContext
 from app.services.runner import INTERRUPTED, Runner
+from app.tools import actions
 from tests.conftest import TASK_ID, extraction, scripted, step
 
 BIKES = extraction({"name": "Alpha", "price": "499 EUR"}, {"name": "Beta", "price": "899 EUR"})
@@ -180,6 +183,100 @@ async def test_a_task_that_runs_out_of_time_stops_and_reports(store, settings, s
         await runner(store, settings, model).run(spec(startUrl=f"{site}/bikes"))
     assert not await events(store, "action"), "went on after the time was up"
     assert (await store.meta(TASK_ID))["final"] in ("completed", "failed")
+
+
+async def test_time_that_runs_out_ends_as_failed_with_a_report(store, settings, spec, site, monkeypatch):
+    monkeypatch.setattr(RunContext, "overdue", lambda self: None)  # only the soft limit, at which the agents stop by themselves
+    unfinished = {"status": "partial", "summary": "Half of it", "issues": [], "more_work": "more"}
+
+    def last_step(_):
+        settings.task_timeout_seconds = 0
+        return step("scroll_down")
+
+    model = scripted(step("extract"), last_step, Extraction=[BIKES], Verdict=[unfinished])
+    await runner(store, settings, model).run(spec(startUrl=f"{site}/bikes"))
+    last = (await events(store))[-1]["payload"]
+    assert (last["status"], last["error"]["code"]) == ("failed", "TIME_LIMIT")
+    assert len((await store.result(TASK_ID))["rows"]) == 2
+
+
+@pytest.mark.parametrize(("limit", "code"), [("task_timeout_seconds", "TIME_LIMIT"), ("step_timeout_seconds", "STEP_TIME_LIMIT")])
+async def test_a_step_that_hangs_is_stopped_and_records_are_kept(store, settings, spec, site, monkeypatch, limit, code):
+    async def hang(*_):
+        setattr(settings, limit, 1)
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr("app.agents.executor.perform", hang)
+    model = scripted(step("extract"), step("scroll_down"), Extraction=[BIKES])
+    async with asyncio.timeout(30):
+        await runner(store, settings, model).run(spec(startUrl=f"{site}/bikes"))
+    last = (await events(store))[-1]["payload"]
+    assert (last["status"], last["error"]["code"]) == ("failed", code)
+    result = await store.result(TASK_ID)
+    assert len(result["rows"]) == 2 and result["verification"]["status"] == "partial"
+
+
+async def test_waiting_for_the_user_does_not_use_up_the_time(store, settings, spec, site):
+    model = scripted(step("click", on="Place order"), step("finish"))
+    run = asyncio.create_task(runner(store, settings, model).run(spec(startUrl=f"{site}/bikes")))
+    request = await wait_for(lambda: pending_approval(store))
+    settings.step_timeout_seconds = 3
+    await asyncio.sleep(4)
+    assert not run.done()
+    settings.step_timeout_seconds = 180
+    await store.decide(TASK_ID, request["payload"]["approvalId"], "approved")
+    await run
+    assert (await store.meta(TASK_ID))["final"] == "completed"
+
+
+def crash_browser(monkeypatch, times):
+    """The first `times` actions crash the tab or the whole browser instead."""
+    real, crashes = actions.perform, []
+
+    async def perform(browser, decision, element):
+        if len(crashes) >= times:
+            return await real(browser, decision, element)
+        crashes.append(1)
+        try:
+            if len(crashes) % 2:
+                await browser.page.goto("chrome://crash", timeout=5_000)
+            else:
+                await (await browser.page.context.browser.new_browser_cdp_session()).send("Browser.crash")
+        except PlaywrightError as error:
+            raise ActionError(error.message) from error
+
+    monkeypatch.setattr("app.agents.executor.perform", perform)
+    return crashes
+
+
+async def test_goes_on_in_a_new_browser_after_a_crash(store, settings, spec, site, monkeypatch):
+    crashes = crash_browser(monkeypatch, 2)
+    model = scripted(step("extract"), step("scroll_down"), step("scroll_down"), step("finish"), Extraction=[BIKES])
+    await runner(store, settings, model).run(spec(startUrl=f"{site}/bikes"))
+    assert len(crashes) == 2
+    assert (await store.meta(TASK_ID))["final"] == "completed"
+    assert len((await store.result(TASK_ID))["rows"]) == 2
+    assert sum(name == "Plan" for name, _ in model.prompts) == 1, "started over instead of going on"
+    started = [e["payload"]["sessionId"] for e in await events(store, "session.started")]
+    closed = [e["payload"]["sessionId"] for e in await events(store, "session.closed")]
+    assert len(set(started)) == 3 and started == closed
+
+
+async def test_a_browser_that_keeps_crashing_ends_the_task_with_a_reason(store, settings, spec, site, monkeypatch):
+    crashes = crash_browser(monkeypatch, 99)
+    await runner(store, settings, scripted(step("scroll_down"))).run(spec(startUrl=f"{site}/bikes"))
+    assert len(crashes) == 3
+    last = (await events(store))[-1]["payload"]
+    assert last["error"]["code"] == "BROWSER_CRASHED" and "crashed several times" in last["error"]["message"]
+
+
+async def test_says_why_the_start_page_did_not_open(store, settings, spec):
+    failed = {"status": "failed", "summary": "Nothing was found.", "issues": [], "more_work": ""}
+    model = scripted(step("finish"), Verdict=[failed])
+    await runner(store, settings, model).run(spec(startUrl="http://localhost:9/"))
+    message = (await events(store))[-1]["payload"]["error"]["message"]
+    assert message.startswith("The start page did not open:") and message.endswith("Nothing was found.")
+    assert (await events(store, "session.started"))[0]["message"] == "Browser started. Opening localhost"
 
 
 async def test_a_frozen_page_does_not_hold_the_worker(store, settings, spec, site, monkeypatch):

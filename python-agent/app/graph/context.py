@@ -7,12 +7,16 @@ from datetime import UTC, datetime
 
 from app.browser.session import BrowserSession, Observation
 from app.config import Settings
-from app.errors import TaskCancelled, TaskParked
+from app.errors import TaskCancelled, TaskFailed, TaskParked
 from app.schemas import TaskSpec
 from app.services.llm import LLM
 from app.services.store import Store
 
 POLL_SECONDS = 0.5
+
+
+def minutes(seconds: int) -> str:
+    return f"{seconds // 60} minutes" if seconds >= 120 else f"{seconds} seconds"
 
 
 class RunContext:
@@ -23,6 +27,10 @@ class RunContext:
         self.progress = 0
         self._active_before = 0.0
         self._resumed_at = time.monotonic()
+        self._stopped_at: float | None = None
+        self.step_started = 0.0  # on the same clock
+        self.state: dict | None = None  # as of the last finished step
+        llm.say = self._ai_waits
 
     # ── time budget: waiting for a person does not count ─────────────────────
     def restore_clock(self, active_seconds: float) -> None:
@@ -30,15 +38,27 @@ class RunContext:
 
     @property
     def active_seconds(self) -> float:
+        if self._stopped_at is not None:
+            return self._stopped_at
         return self._active_before + time.monotonic() - self._resumed_at
 
     @asynccontextmanager
     async def _clock_stopped(self):
-        active = self.active_seconds
+        self._stopped_at = self.active_seconds
         try:
             yield
         finally:
-            self.restore_clock(active)
+            self.restore_clock(self._stopped_at)
+            self._stopped_at = None
+
+    def overdue(self) -> TaskFailed | None:
+        """The hard limits. Agents stop by themselves a bit earlier, see `budget_spent`; this catches what hangs."""
+        limit, step = self.settings.task_timeout_seconds, self.settings.step_timeout_seconds
+        if self.active_seconds > limit:
+            return TaskFailed("TIME_LIMIT", f"The task was stopped because it took longer than {minutes(limit)}.")
+        if self.active_seconds - self.step_started > step:
+            return TaskFailed("STEP_TIME_LIMIT", f"The task was stopped because one step took longer than {minutes(step)}. The website may be very slow.")
+        return None
 
     # ── events ───────────────────────────────────────────────────────────────
     async def emit(self, type_: str, payload: dict, *, agent: str | None = None, message: str = "") -> None:
@@ -46,6 +66,9 @@ class RunContext:
         await self.store.emit(
             self.task_id, type_, payload, agent=agent, message=message, url=url, progress=self.progress or None
         )
+
+    async def _ai_waits(self, message: str) -> None:
+        await self.emit("action", {"action": "wait", "outcome": "ok", "detail": ""}, message=message)
 
     # ── controls ─────────────────────────────────────────────────────────────
     async def checkpoint(self, *, may_pause: bool) -> None:

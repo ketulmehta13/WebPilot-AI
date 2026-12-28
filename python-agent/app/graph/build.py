@@ -8,6 +8,7 @@ planner -> navigator -> safety -> executor -> navigator ... -> verifier -> repor
 
 import time
 import uuid
+from contextlib import nullcontext
 
 from langgraph.graph import END, START, StateGraph
 
@@ -22,6 +23,8 @@ from app.agents.verifier import verifier
 from app.errors import TaskParked
 from app.graph.context import RunContext
 from app.graph.state import RunState
+
+USES_BROWSER = {"navigator", "safety", "executor", "extractor"}
 
 ROUTES = {
     "planner": (planner, ["navigator"]),
@@ -55,6 +58,7 @@ def _instrument(ctx: RunContext, name: str, agent):
     async def node(state: RunState) -> dict:
         # Never pause between choosing a step and carrying it out: a parked task comes back to a freshly loaded page.
         await ctx.checkpoint(may_pause=name in ("planner", "navigator", "verifier", "reporter"))
+        ctx.step_started = ctx.active_seconds
         execution_id, started = uuid.uuid4().hex, time.monotonic()
         tokens_in, tokens_out = ctx.llm.input_tokens, ctx.llm.output_tokens
         await ctx.emit("agent.started", {"executionId": execution_id}, agent=name)
@@ -71,7 +75,8 @@ def _instrument(ctx: RunContext, name: str, agent):
             )
 
         try:
-            update, summary = await agent(ctx, state)
+            with ctx.browser.watch() if name in USES_BROWSER else nullcontext():
+                update, summary = await agent(ctx, state)
         except TaskParked:
             await done("succeeded", "Waiting for your approval")
             raise
@@ -82,7 +87,8 @@ def _instrument(ctx: RunContext, name: str, agent):
         update |= {
             "input_tokens": ctx.llm.input_tokens, "output_tokens": ctx.llm.output_tokens, "active_seconds": ctx.active_seconds,
         }
-        await ctx.store.save_state(ctx.task_id, {**state, **update})
+        ctx.state = {**state, **update}
+        await ctx.store.save_state(ctx.task_id, ctx.state)
         return update
 
     return node

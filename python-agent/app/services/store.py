@@ -14,6 +14,8 @@ TTL = 3 * 86_400
 QUEUE = "wp:queue"
 GROUP = "workers"
 UNDELIVERED = "wp:undelivered"
+WORKERS = "wp:worker:"
+WORKER_TTL = 90
 WAITING = "wp:waiting"  # parked tasks by the time their approval request expires
 TERMINAL = {"completed", "failed", "cancelled"}
 
@@ -97,6 +99,18 @@ class Store:
         """Let tasks go on whose approval request nobody answered in time."""
         for task_id in await self.redis.zrangebyscore(WAITING, 0, time.time(), start=0, num=20):
             await self.unpark(task_id)
+
+    # ── workers ──────────────────────────────────────────────────────────────
+    async def report_worker(self, worker_id: str, running: int, capacity: int) -> None:
+        """A worker's sign of life. It disappears by itself when the worker stops reporting."""
+        await self.redis.set(WORKERS + worker_id, json.dumps({"running": running, "capacity": capacity}), ex=WORKER_TTL)
+
+    async def remove_worker(self, worker_id: str) -> None:
+        await self.redis.delete(WORKERS + worker_id)
+
+    async def workers(self) -> list[dict]:
+        keys = [key async for key in self.redis.scan_iter(match=WORKERS + "*", count=1000)]
+        return [json.loads(raw) for raw in (await self.redis.mget(keys) if keys else []) if raw]
 
     # ── locks ────────────────────────────────────────────────────────────────
     async def lock(self, name: str, token: str, seconds: int) -> bool:

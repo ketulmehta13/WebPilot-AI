@@ -1,6 +1,10 @@
-"""Wakes the web app regularly, so it can start scheduled workflows. The web app owns the schedules; serverless hosts have no clock."""
+"""Wakes the web app regularly, so it can start scheduled workflows. The web app owns the schedules; serverless hosts have no clock.
+
+The same call is the engine's sign of life: it says how many workers there are and how busy they are.
+"""
 
 import asyncio
+import json
 import logging
 import uuid
 
@@ -18,7 +22,7 @@ INTERVAL_SECONDS = 30
 
 class Scheduler:
     def __init__(self, store: Store, settings: Settings, client: httpx.AsyncClient | None = None):
-        self.store = store
+        self.store, self.provider = store, settings.provider_ready
         self.url = settings.web_app_url.rstrip("/") + TICK_PATH
         self.secret = settings.agent_service_secret.get_secret_value()
         self.client = client or httpx.AsyncClient(timeout=60)
@@ -35,7 +39,11 @@ class Scheduler:
         """The lock is left to expire, so all engine instances together make one call per interval."""
         if not await self.store.lock("tick", uuid.uuid4().hex, INTERVAL_SECONDS):
             return False
-        body = b"{}"
+        workers = await self.store.workers()
+        body = json.dumps({
+            "workers": len(workers), "running": sum(w["running"] for w in workers), "capacity": sum(w["capacity"] for w in workers),
+            "provider": self.provider,
+        }).encode()
         headers = signature_headers(self.secret, "POST", TICK_PATH, body) | {"content-type": "application/json"}
         response = await self.client.post(self.url, content=body, headers=headers)
         response.raise_for_status()

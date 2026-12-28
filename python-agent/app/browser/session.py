@@ -4,8 +4,9 @@ import asyncio
 import base64
 import builtins
 import logging
+import re
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -14,14 +15,14 @@ from playwright.async_api import Browser, Error, Page, Playwright, Route, Timeou
 from app.browser.policy import NetworkPolicy
 from app.browser.proxy import BLOCKED_HEADER, EgressProxy
 from app.config import Settings
-from app.errors import ActionError, PolicyViolation, TaskFailed
+from app.errors import ActionError, BrowserCrashed, PolicyViolation, TaskFailed
 
 log = logging.getLogger("webpilot.browser")
 
 OBSERVE_JS = (Path(__file__).parent / "observe.js").read_text(encoding="utf-8")
 MAX_ELEMENTS = 120
 ACTION_TIMEOUT = 8_000
-NAVIGATION_TIMEOUT = 30_000
+NAVIGATION_TIMEOUT = 20_000
 # Playwright has no timeout for evaluate() or shutdown, so a frozen page could otherwise hold a worker forever.
 START_SECONDS = 60
 READ_SECONDS = 30
@@ -62,6 +63,7 @@ class BrowserSession:
         self._playwright: Playwright | None = None
         self._browser: Browser | None = None
         self.page: Page | None = None
+        self._crashed = False
 
     async def start(self) -> None:
         try:
@@ -82,7 +84,9 @@ class BrowserSession:
         await context.route("**/*", self._guard)
         # WebRTC could open connections that do not pass through the proxy.
         await context.add_init_script("delete window.RTCPeerConnection; delete window.webkitRTCPeerConnection;")
+        self._browser.on("disconnected", self._crash)
         self.page = await context.new_page()
+        self.page.on("crash", self._crash)
         context.on("page", self._adopt)  # follow links that open a new tab
 
     async def _launch(self, proxy_url: str) -> Browser:
@@ -116,6 +120,22 @@ class BrowserSession:
 
     async def _adopt(self, page: Page) -> None:
         self.page = page
+        page.on("crash", self._crash)
+
+    def _crash(self, _) -> None:
+        self._crashed = True
+
+    @contextmanager
+    def watch(self):
+        """Turns whatever a crash looks like from the inside into BrowserCrashed."""
+        try:
+            yield
+        except (Error, ActionError) as error:
+            if self._crashed or re.search(r"(Target|Page) crashed|browser has been closed", str(error)):
+                raise BrowserCrashed from error
+            raise
+        if self._crashed:
+            raise BrowserCrashed
 
     async def _guard(self, route: Route) -> None:
         """Stop page loads outside the policy early. The proxy enforces the network rules regardless."""

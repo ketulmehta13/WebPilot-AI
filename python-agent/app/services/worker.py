@@ -10,18 +10,34 @@ from app.services.store import Store
 log = logging.getLogger("webpilot.worker")
 
 MAX_ATTEMPTS = 3
+REPORT_SECONDS = 20
 
 
 class Worker:
     def __init__(self, store: Store, runner: Runner, concurrency: int, *, lock_seconds: int = 45, heartbeat: float = 10):
         self.store, self.runner, self.concurrency = store, runner, concurrency
         self.lock_seconds, self.heartbeat = lock_seconds, heartbeat
+        self.id, self.running = uuid.uuid4().hex, 0
         # Longer than the lock, so by the time a job counts as abandoned its lock has expired.
         self.stale_ms = (lock_seconds + 15) * 1000
 
     async def run(self) -> None:
         await self.store.ensure_group()
-        await asyncio.gather(*(self._loop(uuid.uuid4().hex) for _ in range(self.concurrency)))
+        try:
+            await asyncio.gather(self._report(), *(self._loop(uuid.uuid4().hex) for _ in range(self.concurrency)))
+        finally:
+            await self.store.remove_worker(self.id)
+
+    async def report(self) -> None:
+        await self.store.report_worker(self.id, self.running, self.concurrency)
+
+    async def _report(self) -> None:
+        while True:
+            try:
+                await self.report()
+            except Exception:
+                log.exception("Could not report the worker")
+            await asyncio.sleep(REPORT_SECONDS)
 
     async def _loop(self, consumer: str) -> None:
         while True:
@@ -40,12 +56,14 @@ class Worker:
             await self.store.finish_job(entry_id)  # duplicate entry: another worker is running this task
             return
         beat = asyncio.create_task(self._keep_alive(consumer, entry_id, lock))
+        self.running += 1
         try:
             if await self._attempt(task_id):
                 await self.store.unlock(lock, consumer)  # first, so a resume cannot be mistaken for a duplicate
                 await self.store.park(task_id)
             await self.store.finish_job(entry_id)  # not reached on shutdown, so another worker takes over
         finally:
+            self.running -= 1
             beat.cancel()
             await self.store.unlock(lock, consumer)
 

@@ -71,6 +71,9 @@ async def navigator(ctx: RunContext, state: RunState) -> tuple[dict, str]:
     return update, decision.description
 
 
+TIME_UP = "The time limit was reached."
+
+
 def wants_data(state: RunState) -> bool:
     """Smaller models sometimes finish because they can see the answer, which would leave the user's table empty."""
     extracted = any(h["outcome"].startswith("extracted") for h in state["history"])
@@ -80,6 +83,7 @@ def wants_data(state: RunState) -> bool:
 def budget_spent(ctx: RunContext, state: RunState) -> str:
     if state["steps"] >= ctx.spec.policy.maxSteps:
         return "The step limit was reached."
-    if ctx.active_seconds > ctx.settings.task_timeout_seconds:
-        return "The time limit was reached."
+    limit = ctx.settings.task_timeout_seconds
+    if ctx.active_seconds > limit - min(90, limit * 0.1):  # leaves time to check and report what there is
+        return TIME_UP
     return ""

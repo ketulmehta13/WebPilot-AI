@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Provider = Literal["anthropic", "gemini", "openai"]
@@ -23,8 +23,10 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-6.2-sol"
 
     run_worker: bool = True
-    worker_concurrency: int = Field(default=2, ge=1, le=20)
+    # WORKER_CONCURRENCY is the older name of the same setting.
+    worker_concurrency: int = Field(default=2, ge=1, le=20, validation_alias=AliasChoices("max_concurrent_tasks", "worker_concurrency"))
     task_timeout_seconds: int = Field(default=900, ge=30)
+    step_timeout_seconds: int = Field(default=180, ge=30)
     approval_timeout_seconds: int = Field(default=86_400, ge=5, le=172_800)  # below the 3 days Redis keeps a task
     approval_hold_seconds: int = Field(default=120, ge=0)
     pause_hold_seconds: int = Field(default=120, ge=0)
@@ -33,6 +35,11 @@ class Settings(BaseSettings):
 
     # Tests drive a site on 127.0.0.1. Never enable this in a deployment: it turns off SSRF protection.
     allow_private_network: bool = False
+
+    @property
+    def provider_ready(self) -> str | None:
+        """The default AI provider, if it has a key."""
+        return self.default_provider if getattr(self, f"{self.default_provider}_api_key") else None
 
 
 @lru_cache
