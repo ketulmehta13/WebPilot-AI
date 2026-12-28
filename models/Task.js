@@ -38,6 +38,8 @@ const schema = new Schema(
     idempotencyKey: { type: String, maxlength: 100 },
     dispatchedAt: { type: Date, default: null },
     dispatchError: { type: String, default: null },
+    checkedAt: { type: Date, default: null }, // when the engine was last asked whether it still knows this task
+    closedHere: { type: Boolean, default: false }, // ended by the web app without the engine, which must stop if it still works on it
     lastSeq: { type: Number, default: 0 }, // highest engine event applied to this document
     startedAt: { type: Date, default: null },
     finishedAt: { type: Date, default: null },

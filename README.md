@@ -120,6 +120,7 @@ Limits worth knowing:
 - The approval rules match English button labels, plus form submissions and the model's own judgement in any language.
 - A site you allow can still receive what the agent types into its forms or puts in a short address. With an allowlist, a link that redirects elsewhere is refused before its content is read, but the first request has already been sent.
 - A task that is paused or waits for approval gives up its browser after 2 minutes and reloads its page when it goes on. An approval given later counts only if the page and everything filled in are exactly as before; otherwise you are asked again. Approval requests expire after a day.
-- Scheduled runs that are more than 6 hours late, for example after an outage, are skipped.
+- After an outage, a scheduled workflow runs once, however many runs were missed.
+- A task ends after 15 minutes of working time. What it collected until then is kept.
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) to deploy, and [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) for status.

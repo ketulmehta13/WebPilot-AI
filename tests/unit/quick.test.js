@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import { checkUrl, htmlToText, isPublicAddress, PageError, readPage } from "@/lib/read-page";
 import { signatureHeaders } from "@/lib/signing";
 import { Task, TaskEvent, UsageRecord } from "@/models";
+import { PAUSES } from "@/services/gemini.service";
 import { unseenCells } from "@/services/quick.service";
 import { resendPendingTasks } from "@/services/task.service";
 import { call, settled, signUp } from "../helpers";
@@ -74,9 +75,12 @@ describe("quick mode", () => {
   let answers; // what Gemini says, in order
   let engineUp;
   let prompts;
+  const limit = () => Response.json({ error: { status: "RESOURCE_EXHAUSTED" } }, { status: 429 });
 
   beforeEach(async () => {
     env().GEMINI_API_KEY = "test-key";
+    PAUSES.limit.fill(1);
+    PAUSES.overloaded.fill(1);
     answers = [plan, answer, verdict];
     engineUp = false;
     prompts = [];
@@ -168,10 +172,29 @@ describe("quick mode", () => {
 
   it("explains a used-up AI limit", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    answers = [Response.json({ error: { status: "RESOURCE_EXHAUSTED" } }, { status: 429 })];
+    answers = [1, 2, 3].map(limit);
     const { data } = await start();
     await settled();
     expect((await open(data.id)).task).toMatchObject({ status: "failed", error: { message: expect.stringContaining("free AI limit") } });
+  });
+
+  it("waits and goes on when the AI limit is only used up for a moment", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    answers = [limit(), plan, answer, verdict];
+    const { data } = await start();
+    await settled();
+    expect((await open(data.id)).task.status).toBe("completed");
+  });
+
+  it("does not try a refused API key again and blames the right side", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const [status, message] of [[401, "no"], [400, "API key not valid. Please pass a valid API key."]]) {
+      answers = [Response.json({ error: { message } }, { status }), plan, answer, verdict];
+      const { data } = await start();
+      await settled();
+      expect((await open(data.id)).task).toMatchObject({ status: "failed", error: { message: expect.stringContaining("fixed on our side") } });
+      expect(answers).toHaveLength(3);
+    }
   });
 
   it("stops when the user cancels", async () => {

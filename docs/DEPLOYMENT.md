@@ -55,7 +55,7 @@ Browsers never receive this key. They get one-hour tokens that can only listen t
    | `REDIS_URL` | From step 2 |
    | `DEFAULT_PROVIDER` | `anthropic`, `gemini` or `openai` |
    | `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY` | Keys for the providers you offer |
-   | `WORKER_CONCURRENCY` | Tasks at the same time per instance. A task waiting for approval counts only for its first 2 minutes |
+   | `MAX_CONCURRENT_TASKS` | Tasks at the same time per instance, 2 if not set. Others wait in line. The older name `WORKER_CONCURRENCY` still works. A task waiting for approval counts only for its first 2 minutes |
    | `APPROVAL_TIMEOUT_SECONDS` | Optional. How long an approval request stays open (86400, at most 172800) |
    | `APPROVAL_HOLD_SECONDS`, `PAUSE_HOLD_SECONDS` | Optional. How long a waiting or paused task keeps its browser (120) |
 
@@ -86,7 +86,7 @@ To handle more tasks, add instances; they share the queue. You can also run API 
    | `SMTP_URL`, `EMAIL_FROM` | Any mail provider, for example `smtps://user:password@smtp.example.com:465` and `WebPilot <no-reply@example.com>`. Write special characters in the user name or password URL-encoded. Without them, password reset and emails are off |
 
 3. Choose a function region near the Atlas cluster.
-4. Deploy, then open `/api/health`. It returns `{"status":"ok"}` when the database is reachable.
+4. Deploy, then open `/api/health`. It reports on the web app, database, queue, worker, AI provider and email. `status` is `ok`, `degraded` (for example, the engine has not reported for 90 seconds) or `down` (the database does not answer; HTTP 503).
 
 An engine sends callbacks to one address, `WEB_APP_URL`. Preview deployments therefore need their own engine, and Vercel's Deployment Protection must let `/api/webhooks/*` through.
 

@@ -53,7 +53,9 @@ export function Workflows() {
                 {w.schedule && (
                   <p className="mt-3 text-sm">
                     <CalendarClock className="mr-1.5 inline size-4 text-link" aria-hidden="true" />{describeSchedule(w.schedule)}
-                    <span className="block text-xs text-muted-foreground">Next: <DateTime value={w.schedule.nextRunAt} /></span>
+                    {w.schedule.overdue
+                      ? <span className="block text-xs text-warning-text">Due since <DateTime value={w.schedule.nextRunAt} />. Runs once when the task runner is back.</span>
+                      : <span className="block text-xs text-muted-foreground">Next: <DateTime value={w.schedule.nextRunAt} /></span>}
                   </p>
                 )}
                 {w.schedule?.lastError && <p className="mt-1 text-xs text-warning-text">{w.schedule.lastError}</p>}

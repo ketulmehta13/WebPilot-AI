@@ -23,6 +23,7 @@ import { ChangesView } from "./changes-view";
 import { EventLog } from "./event-log";
 import { ResultView } from "./result-view";
 import { TaskStatus } from "./status";
+import { WaitNote } from "./wait-note";
 
 export function TaskView({ id }) {
   const { detail, events, error, refresh } = useTask(id);
@@ -38,7 +39,7 @@ export function TaskView({ id }) {
   }, [status]);
 
   if (!detail) return error ? <LoadError error={error} onRetry={refresh} /> : <Loading />;
-  const { task, executions, approvals, session, result, changes } = detail;
+  const { task, executions, approvals, session, result, changes, queue } = detail;
   const finished = isTerminal(task.status);
   const quick = task.mode === "quick";
   const hasLeft = !quick || task.plan; // Quick mode has no browser picture
@@ -74,6 +75,7 @@ export function TaskView({ id }) {
           <p aria-live="polite" className="min-w-0 flex-1 basis-60 truncate text-sm text-muted-foreground">{!finished && task.currentAction}</p>
           <span className="text-sm tabular-nums">{task.progress}%</span>
         </div>
+        <WaitNote task={task} queue={queue} events={events} />
         <Progress value={task.progress} aria-label="Task progress" className="mb-6 h-1.5" />
         <RouteLine executions={executions} current={task.currentAgent} />
       </section>
@@ -160,7 +162,7 @@ function Controls({ task, refresh }) {
     return (
       <div className="flex flex-wrap gap-2">
         <Button asChild><Link href="/dashboard/command"><Plus />New task</Link></Button>
-        <Button variant="secondary" disabled={busy} onClick={rerun}><RotateCw />Run again</Button>
+        <Button variant="secondary" disabled={busy} onClick={rerun}><RotateCw />{task.status === "failed" ? "Retry" : "Run again"}</Button>
         <Button variant="ghost" onClick={remove}><Trash2 />Delete</Button>
       </div>
     );

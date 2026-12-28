@@ -71,5 +71,5 @@ export async function see(tab, name) {
   const alerts = (await tab.getByRole("alert").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean);
   const buttons = (await tab.locator("main button:visible, main a:visible").allInnerTexts()).map((t) => t.trim()).filter(Boolean);
   const toasts = await tab.locator("[data-sonner-toast]").allInnerTexts();
-  return { alerts, toasts, buttons: buttons.slice(0, 10), text: text.slice(0, 400) };
+  return { alerts, toasts, buttons: buttons.slice(0, 10), text: text.slice(0, 900) };
 }

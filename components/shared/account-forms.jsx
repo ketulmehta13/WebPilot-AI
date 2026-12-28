@@ -41,7 +41,7 @@ export function ForgotPassword() {
   });
 
   if (sentTo) {
-    return <Done title="Check your email" href="/login" action="Back to sign in">If {sentTo} has an account, a link to choose a new password is on its way. It works for one hour.</Done>;
+    return <Done title="Check your email" href="/login" action="Back to sign in">If {sentTo} has an account, a link to choose a new password is on its way. It works for one hour. Nothing after a few minutes? Look in the spam folder, or send it again.</Done>;
   }
   return (
     <>

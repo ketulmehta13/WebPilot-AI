@@ -1,9 +1,13 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "next-themes";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Field } from "@/components/shared/field";
 import { Empty, LoadError, Pager, Rows } from "@/components/shared/states";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { RunnerStatus } from "@/components/layout/runner-status";
+import { WaitNote } from "@/components/tasks/wait-note";
+import DashboardError from "@/app/dashboard/error";
+import GlobalError from "@/app/global-error";
 import { statusLabel, TaskStatus, Verdict } from "@/components/tasks/status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +18,7 @@ import { compact, deviceName, duration, hostOf, toCsv } from "@/lib/format";
 import { loginSchema, registerSchema } from "@/lib/validations/auth";
 import { createTaskSchema } from "@/lib/validations/task";
 import { workflowSchema } from "@/lib/validations/workflow";
+import { useLiveStore } from "@/store/live";
 
 beforeAll(() => {
   window.matchMedia = (query) => ({ matches: false, media: query, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
@@ -71,6 +76,64 @@ describe("components", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     fireEvent.click(screen.getByRole("button"));
     expect(document.documentElement.classList.contains("dark")).toBe(false);
+  });
+});
+
+describe("when the task runner is away", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    useLiveStore.setState({ runner: null });
+  });
+  const health = (worker, quickMode) => vi.stubGlobal("fetch", async () => Response.json({ parts: { worker: { status: worker }, ai: { quickMode } } }));
+
+  it("shows the banner only while it is offline", async () => {
+    health("down", false);
+    render(<RunnerStatus />);
+    expect((await screen.findByRole("status")).textContent).toContain("Task runner is offline. You can still use workflows and past reports; new tasks will start when it’s back.");
+    expect(screen.getByRole("status").textContent).not.toContain("Quick mode");
+    cleanup();
+    health("ok", true);
+    render(<RunnerStatus />);
+    await vi.waitFor(() => expect(useLiveStore.getState().runner).toEqual({ online: true, quickMode: true }));
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("tells a waiting task's place in line, and that it is on hold", () => {
+    const queued = { status: "queued", mode: null };
+    const { container, rerender } = render(<WaitNote task={queued} queue={{ position: 3, capacity: 2 }} events={[]} />);
+    expect(container.textContent).toContain("Number 3 in line. 2 tasks run at the same time.");
+    act(() => useLiveStore.setState({ runner: { online: false, quickMode: false } }));
+    expect(container.textContent).toContain("On hold");
+    rerender(<WaitNote task={{ status: "running", mode: null }} queue={null} events={[]} />);
+    expect(container.textContent).toContain("goes on from its last step");
+    rerender(<WaitNote task={{ status: "completed", mode: null }} queue={null} events={[]} />);
+    expect(container.textContent).toBe("");
+  });
+
+  it("explains a long silence and starts over with the next event", () => {
+    vi.useFakeTimers();
+    const running = { status: "running", mode: null };
+    const { container, rerender } = render(<WaitNote task={running} queue={null} events={[1]} />);
+    expect(container.textContent).toBe("");
+    act(() => vi.advanceTimersByTime(30_000));
+    expect(container.textContent).toContain("No news for 30 seconds");
+    rerender(<WaitNote task={running} queue={null} events={[1, 2]} />);
+    expect(container.textContent).toBe("");
+  });
+});
+
+describe("error pages", () => {
+  it("offer to load the page again and never show the error itself", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {}); // <html> inside the test page
+    for (const Page of [DashboardError, GlobalError]) {
+      const retry = vi.fn();
+      render(<Page retry={retry} error={new Error("secret detail")} />);
+      expect(document.body.textContent).not.toContain("secret detail");
+      fireEvent.click(screen.getByText("Try again"));
+      expect(retry).toHaveBeenCalledTimes(1);
+      cleanup();
+    }
   });
 });
 

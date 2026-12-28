@@ -1,11 +1,17 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
 import { hashToken } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import { hashPassword } from "@/lib/password";
 import { AuthToken, Session, User } from "@/models";
 import { emailEnabled, sendEmail } from "./email.service";
+import { getRunner } from "./runner.service";
+
+const EMAIL_TROUBLE_MS = 5 * 60_000;
+/** Pauses before trying a link again. The link itself is a secret, so it is not stored for later like other emails. */
+export const LINK_RETRIES = [3_000, 12_000];
 
 const LINKS = {
   reset: {
@@ -28,14 +34,27 @@ async function sendLink(user, purpose) {
       user: user._id, purpose, email: user.email, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + minutes * 60_000),
     });
     // After "#", so the token never reaches server logs or other sites.
-    await sendEmail({ to: user.email, subject, text: text(new URL(`${path}#${token}`, env().NEXT_PUBLIC_APP_URL).href) });
+    const mail = { to: user.email, subject, text: text(new URL(`${path}#${token}`, env().NEXT_PUBLIC_APP_URL).href) };
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await sendEmail(mail);
+      } catch (error) {
+        if (attempt === LINK_RETRIES.length || error.code === "EENVELOPE") throw error;
+        await wait(LINK_RETRIES[attempt]);
+      }
+    }
   } catch (error) {
     console.error("[email]", purpose, error.code ?? error.message);
   }
 }
 
-export function requireEmail() {
+/** Says so up front when emails cannot be sent. This does not depend on the address, so it reveals nothing about accounts. */
+export async function requireEmail() {
   if (!emailEnabled()) throw new AppError(503, "EMAIL_DISABLED", "Sending email is not set up on this server.");
+  const { emailFailedAt } = await getRunner();
+  if (emailFailedAt && Date.now() - emailFailedAt < EMAIL_TROUBLE_MS) {
+    throw new AppError(503, "EMAIL_UNAVAILABLE", "We cannot send emails right now. Try again in a few minutes.");
+  }
 }
 
 export async function sendVerification(user) {

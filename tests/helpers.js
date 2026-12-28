@@ -10,7 +10,7 @@ export async function call(handler, { method = "GET", path = "/", body, headers 
   });
   const response = await handler(request, { params: Promise.resolve(params) });
   const json = response.headers.get("content-type")?.includes("json") ? await response.json() : null;
-  return { status: response.status, headers: response.headers, data: json?.data, error: json?.error, json };
+  return { status: response.status, headers: response.headers, data: json?.data, error: json?.error && { code: json.error, message: json.message, fields: json.fields }, json };
 }
 
 export async function signUp(email = "pilot@example.com") {

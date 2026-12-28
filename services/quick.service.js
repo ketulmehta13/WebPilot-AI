@@ -114,6 +114,7 @@ export async function runQuickTask(task, memories) {
   const mine = { _id: task._id, mode: "quick", status: "running" };
   const journal = new Journal();
   journal.add("status", { status: "running" }, { message: "Started in Quick mode" });
+  const ask = (question) => askGemini(question, signal, (currentAction) => Task.updateOne(mine, { currentAction }).catch(() => {}));
 
   /** Shows progress. Returns false once the user has cancelled the task. */
   const report = async (currentAgent, currentAction, progress) =>
@@ -124,7 +125,7 @@ export async function runQuickTask(task, memories) {
   };
 
   try {
-    const outcome = await work({ task, memories, journal, report, signal });
+    const outcome = await work({ task, memories, journal, report, signal, ask });
     if (!outcome) return; // cancelled
     const { usage } = journal;
     journal.add("verification", outcome.verification, { agent: "verifier", message: outcome.verification.summary });
@@ -150,11 +151,11 @@ export async function runQuickTask(task, memories) {
   }
 }
 
-async function work({ task, memories, journal, report, signal }) {
+async function work({ task, memories, journal, report, signal, ask }) {
   const { policy } = task;
   const about = taskBlock(task, memories);
   if (!(await report("planner", "Making a plan", 5))) return null;
-  const plan = await journal.agent("planner", "Made a plan", () => askGemini({ system: RULES, schema: planSchema, prompt: `${about}\n\nPlan how to do this task by reading pages.` }, signal));
+  const plan = await journal.agent("planner", "Made a plan", () => ask({ system: RULES, schema: planSchema, prompt: `${about}\n\nPlan how to do this task by reading pages.` }));
   if (plan.needsBrowser) throw new NeedsBrowser(plan.reason);
   journal.add("plan", { objective: plan.objective, steps: plan.steps.slice(0, 20), successCriteria: plan.successCriteria.slice(0, 20) }, { agent: "planner", message: "Plan ready" });
 
@@ -191,10 +192,10 @@ async function work({ task, memories, journal, report, signal }) {
 
     if (!(await report("extractor", "Collecting the answer", 20 + round * 20))) return null;
     const final = round === ROUNDS;
-    const answer = await journal.agent("extractor", "Read the pages for the answer", () => askGemini({
+    const answer = await journal.agent("extractor", "Read the pages for the answer", () => ask({
       system: RULES, schema: answerSchema,
       prompt: `${about}\n\nObjective: ${plan.objective}\n\n${pagesBlock(pages)}\n\nDo the task from these pages. ${final ? "No more pages can be read: do not answer read_more." : "If the answer is on a page they link to, answer read_more."} If the pages only partly answer it, answer done and say in the report what is missing.`,
-    }, signal));
+    }));
     if (answer.status === "needs_browser") throw new NeedsBrowser(answer.reason);
     if (answer.status === "impossible") throw new PageError(answer.reason || "The pages do not contain what you asked for.");
     if (answer.status === "read_more" && !final) {
@@ -205,18 +206,18 @@ async function work({ task, memories, journal, report, signal }) {
     }
     if (!answer.report.trim()) throw new PageError("The pages do not contain what you asked for.");
     if (!(await report("verifier", "Checking the result against the pages", 90))) return null;
-    return check({ answer, pages, about, journal, signal });
+    return check({ answer, pages, about, journal, ask });
   }
 }
 
-async function check({ answer, pages, about, journal, signal }) {
+async function check({ answer, pages, about, journal, ask }) {
   const columns = answer.columns.slice(0, 30);
   const rows = columns.length ? answer.rows.slice(0, 500).map((row) => columns.map((_, i) => row[i] ?? "")) : [];
   if (rows.length) journal.add("extraction", { added: rows.length, total: rows.length }, { agent: "extractor", message: `${rows.length} rows collected` });
-  const verification = await journal.agent("verifier", "Compared the result with the pages", () => askGemini({
+  const verification = await journal.agent("verifier", "Compared the result with the pages", () => ask({
     system: RULES, schema: verdictSchema,
     prompt: `${about}\n\n${pagesBlock(pages)}\n\nAnother agent wrote this result:\n${fence(JSON.stringify({ report: answer.report, columns, rows }))}\n\nCompare it with the pages. passed: complete and correct. partial: correct but something is missing or cannot be confirmed. failed: wrong, or not what the user asked for.`,
-  }, signal));
+  }));
   const unseen = unseenCells(rows, pages);
   if (unseen.length) {
     if (verification.status === "passed") verification.status = "partial";

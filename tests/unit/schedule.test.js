@@ -101,11 +101,15 @@ describe("scheduled workflows", () => {
     expect((await stored()).schedule.lastError).toBeNull();
   });
 
-  it("skips a run that is hours late and shows why", async () => {
+  it("makes up for days without the engine with a single run", async () => {
     const due = new Date((await save()).data.schedule.nextRunAt);
-    await tick(new Date(due.getTime() + 7 * HOUR));
-    expect(await Task.countDocuments()).toBe(0);
-    expect((await stored()).schedule.lastError).toContain("skipped");
+    const back = new Date(due.getTime() + 3 * 24 * HOUR + HOUR);
+    await tick(back);
+    await tick(new Date(back.getTime() + 61_000));
+    expect(await Task.countDocuments()).toBe(1);
+    const { schedule: after } = await stored();
+    expect(after.lastError).toBeNull();
+    expect(after.nextRunAt - due).toBe(4 * 24 * HOUR);
   });
 
   it("reports a workflow that was edited so that it can no longer run", async () => {

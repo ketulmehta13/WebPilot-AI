@@ -14,7 +14,7 @@ export const publicWorkflow = (w) => ({
   variables: w.variables.map(({ name, label, defaultValue }) => ({ name, label, defaultValue })),
   schedule: w.schedule && {
     days: w.schedule.days, time: w.schedule.time, timezone: w.schedule.timezone, variables: w.schedule.variables ?? {},
-    nextRunAt: w.schedule.nextRunAt, lastError: w.schedule.lastError,
+    nextRunAt: w.schedule.nextRunAt, overdue: Date.now() - w.schedule.nextRunAt > 120_000, lastError: w.schedule.lastError,
   },
   runCount: w.runCount,
   lastRunAt: w.lastRunAt,

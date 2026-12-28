@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { useLiveStore } from "@/store/live";
 import { ProfileMenu } from "./profile-menu";
 import { Realtime } from "./realtime";
+import { RunnerStatus } from "./runner-status";
 
 const SETTINGS = { href: "/dashboard/settings", label: "Settings", icon: Settings };
 const GROUPS = [
@@ -144,7 +145,7 @@ export function AppShell({ user, children }) {
       <aside className="sticky top-0 hidden h-dvh overflow-y-auto border-r bg-sidebar px-3 py-4 md:flex"><Sidebar user={user} rail /></aside>
       <div className="relative isolate min-w-0">
         <TopBar user={user} />
-        <main className={cn("mx-auto px-4 pt-4 pb-12 md:px-6 xl:px-8", WIDE.includes(pathname) ? "max-w-7xl" : "max-w-6xl")}><ApprovalBanner />{children}</main>
+        <main className={cn("mx-auto px-4 pt-4 pb-12 md:px-6 xl:px-8", WIDE.includes(pathname) ? "max-w-7xl" : "max-w-6xl")}><RunnerStatus /><ApprovalBanner />{children}</main>
       </div>
     </div>
   );

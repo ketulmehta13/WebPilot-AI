@@ -5,6 +5,8 @@ import { registerSchema } from "@/lib/validations/auth";
 import { sendVerification } from "@/services/account.service";
 import { publicUser, registerUser } from "@/services/user.service";
 
+export const maxDuration = 60; // the mail server may need several tries
+
 export const POST = route(
   async ({ input, request }) => {
     const user = await registerUser(input);

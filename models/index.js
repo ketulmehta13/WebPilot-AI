@@ -6,6 +6,7 @@ export { default as Notification } from "./Notification.js";
 export { default as RateLimit } from "./RateLimit.js";
 export { default as Screenshot } from "./Screenshot.js";
 export { default as Session } from "./Session.js";
+export { default as SystemStatus } from "./SystemStatus.js";
 export { default as Task } from "./Task.js";
 export { default as TaskEvent } from "./TaskEvent.js";
 export { default as TaskResult } from "./TaskResult.js";

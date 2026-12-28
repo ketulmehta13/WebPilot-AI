@@ -55,8 +55,8 @@ await Promise.all([
 await run(process.execPath, ["scripts/sync-indexes.mjs"], { env: { ...process.env, MONGODB_URI } });
 startWeb();
 await Promise.all([
-  startEngine(NAMES.engineA, PORTS.engineA, 0, { WORKER_CONCURRENCY: "2" }), // as in production
-  startEngine(NAMES.engineB, PORTS.engineB, 1, { WORKER_CONCURRENCY: "4", TASK_TIMEOUT_SECONDS: "30" }), // short time limit
+  startEngine(NAMES.engineA, PORTS.engineA, 0, { MAX_CONCURRENT_TASKS: "2" }), // as in production
+  startEngine(NAMES.engineB, PORTS.engineB, 1, { MAX_CONCURRENT_TASKS: "4", TASK_TIMEOUT_SECONDS: "30" }), // short time limit
 ]);
 
 // Lets the tests switch things off and on, and read what the mocks saw.

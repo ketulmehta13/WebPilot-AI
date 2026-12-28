@@ -9,6 +9,7 @@ import { DELETE as signOutOthers, GET as sessions } from "@/app/api/user/session
 import { DELETE as deleteAccount, GET as me } from "@/app/api/user/route";
 import { POST as resend } from "@/app/api/user/verification/route";
 import * as models from "@/models";
+import { LINK_RETRIES } from "@/services/account.service";
 import { call, settled, signUp } from "../helpers";
 
 const { AuthToken, Task, TaskResult, User, UserMemory, Workflow } = models;
@@ -17,6 +18,7 @@ const post = (handler, body) => call(handler, { method: "POST", body });
 const tokenIn = (mail) => mail.text.match(/#([\w-]+)/)[1];
 
 beforeEach(async () => {
+  LINK_RETRIES.fill(1);
   await signUp(EMAIL);
   await settled();
 });
@@ -76,6 +78,22 @@ describe("password reset", () => {
     await request();
     await AuthToken.updateMany({}, { expiresAt: new Date(Date.now() - 1000) });
     expect((await post(reset, { token: tokenIn(globalThis.outbox[0]), password: "brand-new-pass-2" })).status).toBe(400);
+  });
+
+  it("tries again when the mail server hiccups, and says so while it stays down", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { sendMail } = globalThis;
+    let failures = 2;
+    globalThis.sendMail = async (mail) => {
+      if (failures-- > 0) throw Object.assign(new Error("connect ECONNREFUSED"), { code: "ESOCKET" });
+      return sendMail(mail);
+    };
+    expect((await request()).status).toBe(200);
+    expect(globalThis.outbox).toHaveLength(1);
+    expect((await request()).status).toBe(200); // it works again, so the trouble is forgotten
+    failures = 100;
+    await request();
+    expect(await request()).toMatchObject({ status: 503, error: { code: "EMAIL_UNAVAILABLE" } });
   });
 
   it("limits emails per address", async () => {

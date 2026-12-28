@@ -2,6 +2,7 @@ import "server-only";
 import nodemailer from "nodemailer";
 import { env } from "@/lib/env";
 import { Notification, User } from "@/models";
+import { recordEmail } from "./runner.service";
 
 const MAX_ATTEMPTS = 6;
 const CLAIM_MS = 120_000;
@@ -12,7 +13,13 @@ export const emailEnabled = () => Boolean(env().SMTP_URL);
 export async function sendEmail({ to, subject, text }) {
   const { SMTP_URL, EMAIL_FROM } = env();
   transport ??= nodemailer.createTransport(SMTP_URL, { connectionTimeout: 8_000, greetingTimeout: 8_000, socketTimeout: 12_000 });
-  await transport.sendMail({ from: EMAIL_FROM, to, subject, text });
+  try {
+    await transport.sendMail({ from: EMAIL_FROM, to, subject, text });
+  } catch (error) {
+    if (error.code !== "EENVELOPE") await recordEmail(false); // EENVELOPE: only this address was refused
+    throw error;
+  }
+  await recordEmail(true);
 }
 
 /** Stores an email about a scheduled task. A repeated call with the same key does nothing. */

@@ -9,6 +9,8 @@ import {
 } from "@/models";
 import * as agent from "./agent.service";
 import { canRunQuick, closeStalledQuickTasks, runQuickTask } from "./quick.service";
+import { getRunner } from "./runner.service";
+import { cancelHere, closeStalledTasks, failHere } from "./task-end.service";
 
 const id = (value) => (value ? String(value) : null);
 
@@ -65,9 +67,11 @@ const titleFrom = (prompt) => {
   return line.length > 100 ? `${line.slice(0, 99).trimEnd()}…` : line;
 };
 
+const closeStalled = (userId) => Promise.all([closeStalledQuickTasks(userId), closeStalledTasks(userId)]);
+
 /** Hands a stored task to the engine. The task id is the engine's idempotency key, so repeating this is safe. */
 async function dispatch(task) {
-  const memories = await UserMemory.find({ user: task.user }).sort({ createdAt: -1 }).limit(50).lean();
+  const [memories, runner] = await Promise.all([UserMemory.find({ user: task.user }).sort({ createdAt: -1 }).limit(50).lean(), getRunner()]);
   try {
     await agent.startTask({
       taskId: id(task._id),
@@ -75,7 +79,7 @@ async function dispatch(task) {
       startUrl: task.startUrl,
       policy: task.policy,
       memories: memories.map((m) => m.content),
-    });
+    }, { hurry: !runner.online && runner.lastSeenAt !== null });
   } catch (error) {
     if (error.code === "AGENT_UNAVAILABLE" && canRunQuick(task)) {
       const claimed = await Task.findOneAndUpdate(
@@ -102,7 +106,7 @@ export async function createTask(user, { prompt, startUrl = null, allowedDomains
     const existing = await Task.findOne({ user: user._id, idempotencyKey }).lean();
     if (existing) return publicTask(existing);
   }
-  await closeStalledQuickTasks(user._id);
+  await closeStalled(user._id);
   const max = env().MAX_ACTIVE_TASKS_PER_USER;
   const tooMany = () =>
     new AppError(409, "TOO_MANY_ACTIVE", `You already have ${max} active tasks. Wait for one to finish or cancel it.`);
@@ -150,8 +154,37 @@ export async function resendPendingTasks(now) {
   return sent.filter((task) => task && !task.dispatchError).length;
 }
 
+/**
+ * Asks the engine about tasks that have been silent for a while. If it no longer knows one, for example because its queue was lost,
+ * the task is sent again if it never started, and otherwise ended: it could have done something that must not happen twice.
+ */
+export async function checkSilentTasks(now) {
+  const silent = await Task.find({
+    status: { $in: ["queued", "running", "paused", "awaiting_approval"] }, mode: { $ne: "quick" }, updatedAt: { $lt: new Date(now - 180_000) },
+    $or: [{ checkedAt: null }, { checkedAt: { $lt: new Date(now - 600_000) } }],
+  }).sort({ updatedAt: 1 }).limit(10).lean();
+  await Promise.all(silent.map(async (task) => {
+    await Task.updateOne({ _id: task._id }, { checkedAt: new Date(now) }, { timestamps: false });
+    try {
+      await agent.getTask(id(task._id));
+    } catch (error) {
+      if (error.code !== "AGENT_TASK_UNKNOWN") return;
+      if (task.lastSeq > 0 || task.status !== "queued") return failHere(task, "RUNNER_LOST", "The task runner lost this task, so it could not be finished. Start it again.");
+      const waiting = await Task.findOneAndUpdate({ _id: task._id, status: "queued", lastSeq: 0 }, { status: "pending" }, { returnDocument: "after" }).lean();
+      if (waiting) await dispatch(waiting);
+    }
+  }));
+}
+
+/** Where a waiting task stands in the line that all users share. */
+async function placeInLine(task) {
+  if (!["queued", "pending"].includes(task.status)) return null;
+  const [ahead, runner] = await Promise.all([Task.countDocuments({ status: { $in: ["queued", "pending"] }, createdAt: { $lt: task.createdAt } }), getRunner()]);
+  return { position: ahead + 1, capacity: runner.capacity };
+}
+
 export async function listTasks(userId, { page, limit, status, workflow, q }) {
-  await closeStalledQuickTasks(userId);
+  await closeStalled(userId);
   const filter = { user: userId };
   if (status) filter.status = status === "active" ? { $in: ACTIVE_STATUSES } : status;
   if (workflow) filter.workflow = workflow;
@@ -165,16 +198,18 @@ export async function listTasks(userId, { page, limit, status, workflow, q }) {
 
 /** Everything the live view needs apart from the event stream. */
 export async function getTaskDetail(userId, taskId) {
-  await closeStalledQuickTasks(userId);
+  await closeStalled(userId);
   const task = await ownedTask(userId, taskId);
-  const [executions, approvals, session, result] = await Promise.all([
+  const [executions, approvals, session, result, queue] = await Promise.all([
     AgentExecution.find({ task: taskId, user: userId }).sort({ startedAt: 1 }).limit(500).lean(),
     ApprovalRequest.find({ task: taskId, user: userId }).sort({ createdAt: -1 }).limit(50).lean(),
     BrowserSession.findOne({ task: taskId, user: userId }).sort({ startedAt: -1 }).lean(),
     TaskResult.findOne({ task: taskId, user: userId }).lean(),
+    placeInLine(task),
   ]);
   return {
     task: publicTask(task),
+    queue,
     executions: executions.map((e) => ({
       id: e.executionId, agent: e.agent, status: e.status, summary: e.summary,
       durationMs: e.durationMs, inputTokens: e.inputTokens, outputTokens: e.outputTokens,
@@ -247,12 +282,9 @@ async function cancelTask(task) {
   try {
     await agent.controlTask(id(task._id), "cancel");
   } catch (error) {
-    // Close it locally if the engine never had it. Otherwise report the failure: the browser may still be running.
-    const neverAccepted = error.code === "AGENT_TASK_UNKNOWN" || (!task.dispatchedAt && task.lastSeq === 0);
-    if (!neverAccepted) throw error;
-    await Task.updateOne(
-      { _id: task._id, status: { $in: ACTIVE_STATUSES } }, { status: "cancelled", finishedAt: new Date(), dispatchError: null },
-    );
+    if (!["AGENT_TASK_UNKNOWN", "AGENT_UNAVAILABLE"].includes(error.code)) throw error;
+    // The engine is away or never had the task. If it still works on it, the answer to its next callback tells it to stop.
+    await cancelHere(task);
   }
 }
 

@@ -169,13 +169,17 @@ describe("engine callbacks", () => {
     expect((await deliver(data.id, [ev("status", { status: "running" })])).json.stop).toBe(true);
   });
 
-  it("does not claim a cancel worked when a running task's engine is unreachable", async () => {
-    const { data } = await newTask();
-    engine.mockRejectedValue(new Error("down"));
-    expect((await call(action, { method: "POST", params: { id: data.id, action: "cancel" } })).status).toBe(502);
-    engine.mockResolvedValue(new Response("<html>tunnel offline</html>", { status: 404 })); // a proxy's page, not the engine's answer
-    expect((await call(action, { method: "POST", params: { id: data.id, action: "cancel" } })).status).toBe(502);
-    expect((await Task.findById(data.id)).status).toBe("queued");
+  it("cancels a running task at once when the engine is unreachable, and stops the engine when it comes back", async () => {
+    for (const away of [() => Promise.reject(new Error("down")), async () => new Response("<html>tunnel offline</html>", { status: 404 })]) {
+      engine.mockResolvedValue(Response.json({ ok: true }, { status: 202 }));
+      const { data } = await newTask();
+      await deliver(data.id, [ev("status", { status: "running" }), ev("agent.started", { executionId: `ex-${data.id}` }, { agent: "planner" })]);
+      engine.mockImplementation(away);
+      expect((await call(action, { method: "POST", params: { id: data.id, action: "cancel" } })).data.status).toBe("cancelled");
+      expect((await call(detail, { params: { id: data.id } })).data.executions[0].status).toBe("failed");
+      expect((await deliver(data.id, [resultEvent(), ev("status", { status: "completed" })])).json.stop).toBe(true);
+      expect((await Task.findById(data.id)).status).toBe("cancelled");
+    }
   });
 });
 

@@ -6,6 +6,7 @@ import { isTerminal, TERMINAL_STATUSES } from "@/lib/constants";
 import { AgentExecution, ApprovalRequest, BrowserSession, Screenshot, Task, TaskEvent, TaskResult, UsageRecord } from "@/models";
 import { deliverNotifications, queueNotification } from "./email.service";
 import { notifyTask } from "./realtime.service";
+import { closeOpenParts } from "./task-end.service";
 import { changesSinceLastRun } from "./task.service";
 
 const upsert = { upsert: true };
@@ -16,10 +17,11 @@ const upsert = { upsert: true };
  * Returns `stop: true` when the engine should abandon the task.
  */
 export async function applyAgentEvents({ taskId, events }, { quick = false } = {}) {
-  const task = await Task.findById(taskId).select("user status lastSeq mode scheduled title prompt startUrl createdAt").lean();
+  const task = await Task.findById(taskId).select("user status lastSeq mode closedHere scheduled title prompt startUrl createdAt").lean();
   if (!task || (isTerminal(task.status) && task.lastSeq === 0)) {
     return { stop: true, lastSeq: 0 }; // deleted, or cancelled before the engine accepted it
   }
+  if (task.closedHere) return { stop: true, lastSeq: task.lastSeq }; // cancelled or given up while the engine was away
   if (task.mode === "quick" && !quick) return { stop: true, lastSeq: 0 }; // the web app took it over while the engine was unreachable
   const ordered = [...events].sort((a, b) => a.seq - b.seq);
   for (const event of ordered) await applyEvent(task, event);
@@ -73,9 +75,7 @@ async function applyEvent(task, event) {
       if (isTerminal(payload.status)) {
         Object.assign(set, { finishedAt: at, currentAgent: null, currentAction: null });
         if (payload.status === "completed") set.progress = 100;
-        await ApprovalRequest.updateMany({ ...scope, status: "pending" }, { status: "expired" });
-        await BrowserSession.updateMany({ ...scope, status: "active" }, { status: "closed", closedAt: at });
-        await AgentExecution.updateMany({ ...scope, status: "running" }, { status: "failed" });
+        await closeOpenParts(scope, at);
       }
       break;
     case "session.started":

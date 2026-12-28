@@ -16,6 +16,7 @@ import { submitOnce } from "@/lib/idempotency";
 import { cn } from "@/lib/utils";
 import { domainsText } from "@/lib/validations/common";
 import { createTaskSchema } from "@/lib/validations/task";
+import { useLiveStore } from "@/store/live";
 
 const schema = z.object({ ...createTaskSchema.shape, allowedDomains: domainsText });
 
@@ -60,6 +61,7 @@ export function TaskComposer() {
   const id = useId();
   const box = useRef(null);
   const [open, setOpen] = useState(false);
+  const mustWait = useLiveStore((s) => s.runner && !s.runner.online && !s.runner.quickMode);
   const form = useForm({ resolver: zodResolver(schema), defaultValues: { prompt: "", startUrl: "", allowedDomains: "" } });
   const { register, handleSubmit, setValue, formState: { errors, isSubmitting } } = form;
   const { ref: registerPrompt, ...prompt } = register("prompt");
@@ -111,7 +113,7 @@ export function TaskComposer() {
             <SlidersHorizontal />Options<ChevronDown className={cn("transition-transform duration-200", expanded && "rotate-180")} />
           </Button>
           <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Starting…" : "Start task"}{isSubmitting ? <Loader2 className="animate-spin" /> : <ArrowRight />}
+            {isSubmitting ? "Starting…" : mustWait ? "Add to the queue" : "Start task"}{isSubmitting ? <Loader2 className="animate-spin" /> : <ArrowRight />}
           </Button>
         </div>
       </div>
