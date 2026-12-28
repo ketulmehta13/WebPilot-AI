@@ -173,6 +173,8 @@ describe("engine callbacks", () => {
     const { data } = await newTask();
     engine.mockRejectedValue(new Error("down"));
     expect((await call(action, { method: "POST", params: { id: data.id, action: "cancel" } })).status).toBe(502);
+    engine.mockResolvedValue(new Response("<html>tunnel offline</html>", { status: 404 })); // a proxy's page, not the engine's answer
+    expect((await call(action, { method: "POST", params: { id: data.id, action: "cancel" } })).status).toBe(502);
     expect((await Task.findById(data.id)).status).toBe("queued");
   });
 });

@@ -131,7 +131,7 @@ Fixed on the way:
 - Landing page: the background dots no longer blink. Cards rise into place when scrolled to and light up under the pointer; both respect reduced motion. The closing call to action is gone and the footer is new.
 - Landing sections now show small drawings of the app (live view, approval, plan, schedule, changes), and the footer is one line.
 - Dashboard: progress on running tasks, approvals stand out, one-click status filters in History, example cards and Ctrl + Enter on New task, a labelled Schedule button and marked blanks in Workflows.
-- Web app live on Vercel at https://webpilot-helpers.vercel.app with Vercel Web Analytics. Everything after `#` or `?` is removed from the reported addresses, because reset links carry their secret there. The engine is not connected yet, so tasks do not run on the live site.
+- Web app live on Vercel at https://webpilot-helpers.vercel.app with Vercel Web Analytics. Everything after `#` or `?` is removed from the reported addresses, because reset links carry their secret there. The engine runs on a personal computer behind an ngrok address for now, so live tasks only run while that computer is on. First live task: completed and verified in 28 seconds.
 - MongoDB Atlas: connected with a user limited to the `webpilot` database, indexes created, sign-in checked from the local app.
 
 ## Not verified yet

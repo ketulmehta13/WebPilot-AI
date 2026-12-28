@@ -31,6 +31,8 @@ async function callAgent(method, path, payload) {
   const json = await response.json().catch(() => null);
   if (response.ok) return json;
   console.error("[agent]", method, path, response.status, json?.detail);
+  // Only the engine answers with a detail. A tunnel or proxy in front of a stopped engine sends a 404 page of its own.
+  if (!json?.detail) throw new AgentUnavailable();
   if (response.status === 404) throw new AppError(404, "AGENT_TASK_UNKNOWN", "The agent engine has no record of this task.");
   if (response.status === 409) throw new AppError(409, "CONFLICT", json?.detail ?? "Not possible in the current state.");
   throw new AgentUnavailable("The agent engine rejected the request.");
