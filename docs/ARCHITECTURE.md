@@ -63,7 +63,7 @@ flowchart LR
 | **Task queue** (`store.py`) | **Laptop**, Redis in Docker, saved to a Docker volume | With the engine | Docker | sees the same as with the engine down |
 | **Browser worker** (`worker.py`, `runner.py`, `browser/`) | **Laptop**, in the same process as the engine API | With the engine | Redis, AI provider, about 1 GB of memory per task | sees a running task stop moving, with no message. It goes on from its last checkpoint once the engine is back |
 | **Dispatcher** (`dispatcher.py`) | **Laptop**, same process | With the engine | Redis, web API | sees no progress. Events are sent later, in order |
-| **Scheduler** (`scheduler.py` is the clock, `schedule.service.js` decides) | Clock on the **laptop**, logic on Vercel | With the engine | Engine, web API, MongoDB | gets no scheduled runs. Up to 6 hours late they run once; after that they are skipped, with a note on the workflow |
+| **Scheduler** (`scheduler.py` is the clock, `schedule.service.js` decides) | Clock on the **laptop**, logic on Vercel | With the engine | Engine, web API, MongoDB | gets no scheduled runs. However late the engine comes back, each schedule runs once |
 | **Quick mode** (`quick.service.js`) | Vercel function, at most 2.5 minutes | By itself, when the engine cannot be reached | `GEMINI_API_KEY` on Vercel | has no fallback: tasks wait for the engine |
 | **Email** (`email.service.js`) | Any SMTP server. Locally Mailpit in Docker | A request, an engine event or the scheduler | `SMTP_URL`; retries also need the scheduler clock | gets no email. Mail about scheduled tasks is tried 6 times and kept for 2 days. Password reset and confirmation mails are tried once |
 | **Live updates** | Ably, or polling every 2 seconds | A page opens | Ably keys | notices nothing: pages poll instead |
@@ -103,7 +103,7 @@ What works without the laptop: the landing page, accounts, history, reports, edi
 
 ## Risks found
 
-Nothing here is fixed yet. Risks 1 to 6 were confirmed by the [failure tests](FAILURE_TESTS.md).
+Risks 1 to 6 were confirmed by the [failure tests](FAILURE_TESTS.md) and are **fixed**; 4 needs an engine built from the current version. Risks 7 to 9 are open.
 
 | # | Risk | Where |
 |---|---|---|

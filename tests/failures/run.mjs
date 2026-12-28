@@ -1,11 +1,12 @@
 // Checks failure scenarios against the running stack, and ends with exit code 1 if one fails:  node tests/failures/run.mjs <group> [group …]
-// Groups: smoke, parallel, spike, engine, quick, lost, crash, web, database, schedule, email. Only "parallel" and "smoke" may run next to others.
+// Groups: smoke, never, parallel, spike, engine, quick, lost, crash, web, database, schedule, email. Only "parallel" and "smoke" may run next to others.
 import { writeFileSync } from "node:fs";
 import mongoose from "mongoose";
 import { Notification, Task, Workflow } from "../../models/index.js";
 import { NAMES, PORTS, SITE, WEB } from "./env.mjs";
 import { closeBrowser, connect, control, docker, OUT, pause, person, see, until } from "./tools.mjs";
 
+const RUN = Date.now().toString(36); // the mocks remember the calls of earlier runs
 const log = [];
 /** Records what was seen. `checks`: what has to be true. The details are only printed when something is wrong. */
 function note(scenario, facts, checks = {}) {
@@ -26,7 +27,7 @@ const engineReady = () => until("engine", async () => (await fetch(`http://127.0
 /** Starts one marked task and reports how it ends and what the page shows. */
 async function one(name, marker, { url = `${SITE}/shop`, preferences, wait = 110_000, expect } = {}) {
   const p = await person(preferences);
-  const id = name.replace(/\W+/g, "-");
+  const id = `${name.replace(/\W+/g, "-")}-${RUN}`;
   const started = await p.start(`List the bikes with prices [id=${id}] ${marker}`, url);
   if (started.status !== 201) return note(name, { start: started }, { "task was accepted": false });
   const taskId = started.json.data.id;
@@ -66,6 +67,8 @@ async function fewAtATime(jobs, limit = 5) {
 }
 
 const groups = {
+  never: () => one("7 site never answers", "[obstacle]", { url: `${SITE}/never`, expect: slowSite }),
+
   smoke: () => one("0 normal task", "", { expect: ({ task }) => ({ "completed and verified": task.status === "completed" && task.verification === "passed" }) }),
 
   parallel: () => fewAtATime([
@@ -78,7 +81,7 @@ const groups = {
     () => one("6 provider without a key", "[engine=b]", { preferences: { provider: "openai" }, expect: ({ task }) => ({ "fails with a reason": failedWith(task, "no API key") }) }),
     () => one("7 site refuses 403", "[engine=b] [obstacle]", { url: `${SITE}/blocked`, expect: ({ task }) => ({ "gives the reason": failedWith(task, "refused access") }) }),
     () => one("7 CAPTCHA", "[engine=b] [obstacle]", { url: `${SITE}/captcha`, expect: ({ task }) => ({ "gives the reason": failedWith(task, "CAPTCHA") }) }),
-    () => one("7 site never answers", "[engine=b] [obstacle]", { url: `${SITE}/never`, expect: slowSite }),
+    () => groups.never(),
     () => one("7 page never finishes loading", "[engine=b] [obstacle]", { url: `${SITE}/drip`, expect: ({ task, events }) => ({ "ends": ended(task), "said early what it opens": events.some((e) => e.message.includes("Opening host.docker.internal")) }) }),
     () => one("8 many steps past the limit (30s)", "[engine=b] [loop]", { expect: timeUp }),
     () => one("8 one slow step past the limit (30s)", "[engine=b] [loop] [slow=45]", { expect: timeUp }),
@@ -95,13 +98,12 @@ const groups = {
     await last.goto(dash(starts[19].json.data?.id));
     await pause(3000);
     const early = await see(last, "9-waiting");
-    let most = 0;
     const done = await until("spike", async () => {
       const tasks = await Task.find({ prompt: mine }).select("status").lean();
-      most = Math.max(most, tasks.filter((t) => t.status === "running").length);
       return tasks.filter(ended).length === 20 && tasks;
     }, 240_000, 1000);
-    const tasks = await Task.find({ prompt: mine }).select("status startedAt createdAt").lean();
+    const tasks = await Task.find({ prompt: mine }).select("status startedAt finishedAt createdAt").lean();
+    const most = Math.max(...tasks.map((t) => tasks.filter((o) => o.startedAt <= t.startedAt && o.finishedAt > t.startedAt).length)); // by the engine's own clock
     const waits = tasks.map((t) => Math.round((t.startedAt - t.createdAt) / 1000)).sort((a, b) => a - b);
     note("9 twenty at once", { startCodes: starts.map((s) => s.status).join(" "), slowestStart: Math.max(...starts.map((s) => s.seconds)), allDoneAfter: done.value ? (Date.now() - began) / 1000 : "not all done", mostAtOnce: most,
       results: Object.entries(Object.groupBy(tasks, (t) => t.status)).map(([k, v]) => `${k}: ${v.length}`), waits, uiWhileWaiting: early }, { "all accepted": starts.every((s) => s.status === 201), "all completed": tasks.every((t) => t.status === "completed"), "at most 2 at once": most <= 2, "shows the place in line": /Number \d+ in line\. 2 tasks run at the same time\./.test(early.text) });
@@ -197,7 +199,7 @@ const groups = {
   async crash() {
     for (const [name, pattern] of [["page process", "type=renderer"], ["whole browser", "chrom"]]) {
       const p = await person();
-      const marker = `crash-${name.split(" ")[0]}`;
+      const marker = `crash-${name.split(" ")[0]}-${RUN}`;
       const id = (await p.start(`List the bikes with prices [id=${marker}] [slow=6]`, `${SITE}/shop`)).json.data.id;
       const tab = await p.page();
       await tab.goto(dash(id));
@@ -350,3 +352,4 @@ for (const name of chosen) {
 writeFileSync(`${OUT}/${chosen.join("-")}.json`, JSON.stringify(log, null, 2));
 await closeBrowser();
 await mongoose.disconnect();
+process.exit(); // connections to stopped parts may still be open

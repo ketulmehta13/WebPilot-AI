@@ -1,8 +1,10 @@
 # Failure tests
 
-What a user sees when a part of WebPilot breaks. Run on 2026-12-28, before any fixes.
+What a user sees when a part of WebPilot breaks. Last run on 2026-12-28.
 
-**Result: 10 passed, 16 failed, 2 could not be fully tested.**
+**Result after the fixes: 26 passed, 0 failed, 2 could not be fully tested (6 and 7a).** Before the fixes: 10 passed, 16 failed.
+
+The engine fixes need an engine built from this version. An older engine keeps the behaviour marked with *engine* in the table.
 
 Expected everywhere: a clear message within a few seconds, nothing lost without a word, and a way to try again.
 
@@ -12,11 +14,41 @@ On a separate copy of the product on one computer: the real web app (production 
 
 - **Gemini**, so no quota was used. Its answers were fixed, so these tests show how WebPilot handles a problem, not how well the AI recognises one.
 - **The websites**, the mail server and the tunnel between the web app and the engine.
-- **The time limit** was 30 seconds instead of 15 minutes.
+- **The time limit** was 30 seconds instead of 15 minutes for 8a and 8b.
+- **Old age**: for 1g, 1h and 10 the times in the database were changed; nobody waited for days.
 
 Messages in quotes are what the user reads. Times were measured on this computer; Vercel and Atlas add some.
 
 ## Results
+
+| # | Scenario | What the user sees now |
+|---|---|---|
+| 1a | Engine off, reading task | Quick mode does the task and says so |
+| 1b | Engine off, task that needs a browser | "On hold: the task runner is offline. This task starts by itself when it's back." It does |
+| 1c | Engine off, before starting a task | Banner "Task runner is offline." `/api/health` says `degraded` |
+| 1d | Engine dies during a task | "The task runner went offline. This task goes on from its last step when it's back." Noticed after at most 90 s without a sign of life, plus up to 45 s until the page asks again |
+| 1e | Cancel while the engine is off | Works at once. The engine is told to stop when it comes back |
+| 1f | Engine comes back | Interrupted and waiting tasks finish by themselves |
+| 1g | Task waited more than a day | Failed, with the reason and "Retry" |
+| 1h | Queue loses a running task | Failed, with the reason, after about 3 minutes of silence |
+| 2 | Chromium crashes, one page or the whole browser | "The browser crashed. Going on in a new one", and the task completes. After the third crash it fails with that reason (*engine*) |
+| 3 | Web app gone, then back | "Can't reach the server." Typed text stays, the page goes on by itself |
+| 4 | Database refuses connections, or does not answer | "Our database is not answering right now. Nothing is lost." within 10 s, as 503. Running tasks lose nothing |
+| 5a | AI limit reached (429) | 4 tries in about a minute, then "The AI limit is used up for now." (*engine*) |
+| 5b | AI provider broken (500) | 3 tries in about 10 s, then the reason |
+| 5c, 5d | AI key refused (401), or wrong Gemini key (400) | 1 try, then says that the key was not accepted and that it is our problem (*engine*) |
+| 5e | AI never answers | A note after 20 s, failed with the reason after about 90 s; Quick mode after about 60 s (*engine*) |
+| 6 | User's own API key is invalid or used up | Not testable until users can add keys (B1) |
+| 7a | Website refuses access or shows a CAPTCHA | Failed, with the reason the AI gives. The AI's part was simulated |
+| 7b | Website never answers | Says at once which site it opens. The reason is part of the failure message (*engine*) |
+| 8 | Time limit, by many steps or one slow step | Stopped at the limit: failed, with what was collected until then (*engine*) |
+| 9 | 20 users start at once | All accepted and completed, never more than 2 at a time. "Number 10 in line. 2 tasks run at the same time." |
+| 10 | Schedule is due while the engine is off | "Due since … Runs once when the task runner is back." Runs exactly once, also after three days |
+| 11a | Password reset, mail server down | 3 tries. The page says what to do if nothing arrives. For 5 minutes after a failure, new requests are told that emails cannot be sent |
+| 11b | Mail about a scheduled task, mail server down | Kept, and sent once the server is back |
+| 12 | Tab closed during a run, then opened again | Everything is there and goes on live |
+
+## Before the fixes
 
 | # | Scenario | Current behaviour | API | Expected behaviour | Result |
 |---|---|---|---|---|---|
@@ -51,14 +83,6 @@ Messages in quotes are what the user reads. Times were measured on this computer
 
 No scenario showed a stack trace or a blank page. Every API error was JSON with a code and a message.
 
-## What to fix first
-
-1. **Tasks that hang without a word** (1c, 1d, 1e, 1g, 1h): a heartbeat, a banner, and cancelling without the engine.
-2. **Waiting too long** (4b, 5e, 7b, 8b): real time limits for the database, the AI and each step.
-3. **The queue on launch day** (9): show the place in line. Twenty tasks took 51 s here with instant AI answers. At 30 to 60 s per real task, the last of 20 users waits about 5 to 9 minutes.
-4. **Wrong or vague messages** (2, 4a, 5d, 8a, 11a).
-5. **Late schedules** (10).
-
 ## Run them again
 
 Needs Docker, about 3 GB of free memory, and ports 3300, 6479, 8101, 8102, 8196 to 8199 and 27317.
@@ -69,6 +93,6 @@ node tests/failures/stack.mjs                  # wait for READY, keep it running
 node tests/failures/run.mjs parallel           # in a second terminal
 ```
 
-The groups are `smoke`, `parallel`, `spike`, `engine`, `quick`, `lost`, `crash`, `web`, `database`, `schedule` and `email`. Run one group at a time, because most of them switch something off for everyone. Each takes up to 4 minutes. Results and pictures are written to `test-results/failures/`. Stop the copy with Ctrl+C.
+The groups are `smoke`, `never`, `parallel`, `spike`, `engine`, `quick`, `lost`, `crash`, `web`, `database`, `schedule` and `email`. Run one group at a time, because most of them switch something off for everyone. Each takes up to 4 minutes. Results and pictures are written to `test-results/failures/`. Stop the copy with Ctrl+C.
 
-The scripts record what happens; they do not judge it yet. They become automatic checks together with the fixes.
+Every check prints PASS or FAIL, and the command ends with exit code 1 if one fails.
