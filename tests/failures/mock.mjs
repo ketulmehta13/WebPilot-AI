@@ -71,10 +71,15 @@ async function read(request) {
   return body;
 }
 
-/** The tunnel in front of the engine, like ngrok: "pass", "offline" (ngrok's own 404 page), "refuse" or "hang". Tasks marked [engine=b] go to the second engine. */
+/** The tunnel in front of the engine, like ngrok: "pass", "offline" (ngrok's own 404 page), "refuse", "hang" or "asleep" (a free host that takes 12 seconds to wake up). Tasks marked [engine=b] go to the second engine. */
 async function tunnel(request, response) {
   const body = await read(request);
   if (state.tunnel === "hang") return;
+  if (state.tunnel === "asleep") {
+    setTimeout(() => { state.tunnel = "pass"; }, 12_000);
+    state.tunnel = "waking";
+  }
+  if (state.tunnel === "waking") return response.writeHead(502, { "content-type": "text/html" }).end("<!doctype html><title>Bad Gateway</title>");
   if (state.tunnel === "refuse") return request.socket.destroy();
   if (state.tunnel === "offline") return response.writeHead(404, { "content-type": "text/html" }).end("<!doctype html><title>ngrok</title>The endpoint is offline. ERR_NGROK_3200");
   const id = request.url.match(/[a-f0-9]{24}/)?.[0] ?? (body.startsWith("{") ? JSON.parse(body).taskId : null);

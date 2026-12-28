@@ -1,5 +1,5 @@
 // Checks failure scenarios against the running stack, and ends with exit code 1 if one fails:  node tests/failures/run.mjs <group> [group …]
-// Groups: smoke, never, parallel, spike, engine, quick, lost, crash, web, database, schedule, email. Only "parallel" and "smoke" may run next to others.
+// Groups: smoke, asleep, never, parallel, spike, engine, quick, lost, crash, web, database, schedule, email. Only "parallel" and "smoke" may run next to others.
 import { writeFileSync } from "node:fs";
 import mongoose from "mongoose";
 import { Notification, Task, Workflow } from "../../models/index.js";
@@ -171,6 +171,19 @@ const groups = {
     note("1 waiting task older than a day", { task: brief(dayOld), ui: await see(clickTab, "1-older-than-a-day") }, { "ended with a reason": failedWith(dayOld, "never started") });
   }),
 
+  /** The engine's host sleeps when idle. The first call wakes it. */
+  async asleep() {
+    const p = await person();
+    await set({ tunnel: "asleep" });
+    const id = (await p.start(`List the bikes with prices [id=asleep-${RUN}] [click]`, `${SITE}/shop`)).json.data.id;
+    const tab = await p.page();
+    await tab.goto(dash(id));
+    await tab.getByText("Waking up").waitFor({ timeout: 10_000 }).catch(() => {});
+    const ui = await see(tab, "13-asleep");
+    const end = await until("end", async () => { const d = await p.task(id); return ended(d.task) && d; }, 60_000);
+    note("13 host asleep", { ui, endedAfter: end.seconds, task: brief(end.value?.task) }, { "says that it is waking up": ui.text.includes("Waking up the task runner… This takes about 30 seconds."), "the task then completed by itself": end.value?.task.status === "completed" });
+  },
+
   /** Quick mode takes over a reading task. */
   async quick() {
     await set({ tunnel: "offline" });
@@ -205,7 +218,7 @@ const groups = {
       await tab.goto(dash(id));
       await until("deciding", async () => (await control()).calls[marker]?.some((c) => c.kind === "Decision"), 30_000);
       await pause(1000);
-      const killed = await docker("exec", NAMES.engineA, "pkill", "-9", "-f", pattern).then(() => "killed", (e) => e.message);
+      const killed = await docker("exec", NAMES.engineA, "sh", "-c", `for f in /proc/[0-9]*/cmdline; do p=${"$"}{f#/proc/}; p=${"$"}{p%/cmdline}; [ $p != $$ ] && grep -qa -e "${pattern}" $f && kill -9 $p; done; true`).then(() => "killed", (e) => e.message);
       const end = await until("end", async () => { const d = await p.task(id); return ended(d.task) && d; }, 100_000);
       await pause(2500);
       const events = (await p.api(`/tasks/${id}/events?limit=200`)).json.data.filter((e) => e.type === "error" || e.type === "status").map((e) => `${e.type}: ${e.message} ${e.payload.detail ?? ""}`);

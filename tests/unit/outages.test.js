@@ -75,6 +75,22 @@ describe("waiting in line", () => {
     expect((await open(second.id)).queue.position).toBe(1);
   });
 
+  it("wakes a sleeping host and then starts the task", async () => {
+    engine.mockImplementationOnce(async () => new Response("<h1>Bad Gateway</h1>", { status: 502 }));
+    const task = await newTask();
+    expect(task).toMatchObject({ status: "pending", waking: true });
+    await settled();
+    expect(engine.mock.calls.map(([url]) => url.pathname)).toEqual(["/v1/tasks", "/health", "/v1/tasks"]);
+    expect((await open(task.id)).task).toMatchObject({ status: "queued", waking: false, dispatchError: null });
+  });
+
+  it("does not claim to wake an engine whose tunnel is offline", async () => {
+    engine.mockImplementation(async () => new Response("ERR_NGROK_3200", { status: 404 }));
+    expect(await newTask()).toMatchObject({ status: "pending", waking: false, dispatchError: expect.stringContaining("not reachable") });
+    await settled();
+    expect(engine).toHaveBeenCalledTimes(1);
+  });
+
   it("starts waiting tasks when the engine is back", async () => {
     engine.mockRejectedValue(new Error("down"));
     const { id } = await newTask();

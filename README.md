@@ -69,6 +69,8 @@ You need Node.js 24+, Docker, and an API key for Anthropic, Gemini or OpenAI.
 
 3. Open http://localhost:3000 and create an account. Emails sent by the local app appear at http://localhost:8025.
 
+To put the engine on a free host instead of your own computer, see [docs/FREE_HOSTING.md](docs/FREE_HOSTING.md).
+
 To run the engine without Docker (Python 3.12+):
 
 ```bash

@@ -12,6 +12,8 @@ import { canRunQuick, closeStalledQuickTasks, runQuickTask } from "./quick.servi
 import { getRunner } from "./runner.service";
 import { cancelHere, closeStalledTasks, failHere } from "./task-end.service";
 
+const WAKING = "The task runner is waking up.";
+
 const id = (value) => (value ? String(value) : null);
 
 export function publicTask(t) {
@@ -37,6 +39,7 @@ export function publicTask(t) {
     verification: t.verification,
     error: t.error?.message ? { code: t.error.code, message: t.error.message } : null,
     dispatchError: t.dispatchError,
+    waking: t.status === "pending" && t.dispatchError === WAKING,
     createdAt: t.createdAt,
     startedAt: t.startedAt,
     finishedAt: t.finishedAt,
@@ -70,7 +73,7 @@ const titleFrom = (prompt) => {
 const closeStalled = (userId) => Promise.all([closeStalledQuickTasks(userId), closeStalledTasks(userId)]);
 
 /** Hands a stored task to the engine. The task id is the engine's idempotency key, so repeating this is safe. */
-async function dispatch(task) {
+async function dispatch(task, { wake = true } = {}) {
   const [memories, runner] = await Promise.all([UserMemory.find({ user: task.user }).sort({ createdAt: -1 }).limit(50).lean(), getRunner()]);
   try {
     await agent.startTask({
@@ -87,11 +90,17 @@ async function dispatch(task) {
         { status: "running", mode: "quick", startedAt: new Date(), currentAction: "Starting in Quick mode", dispatchError: null },
         { returnDocument: "after" },
       ).lean();
-      if (claimed) after(() => runQuickTask(claimed, memories.map((m) => m.content)));
+      if (claimed) {
+        after(async () => {
+          await runQuickTask(claimed, memories.map((m) => m.content));
+          if (error.waking && wake) await sendWhenAwake(task._id); // in case Quick mode gave the task back
+        });
+      }
       return claimed ?? Task.findById(task._id).lean();
     }
     // The task stays "pending" and can be retried; a lost response is harmless because of the idempotency key.
-    const dispatchError = task.mode === "browser" ? task.dispatchError : error.message;
+    const dispatchError = task.mode === "browser" && task.dispatchError !== WAKING ? task.dispatchError : error.waking && wake ? WAKING : error.message;
+    if (error.waking && wake) after(() => sendWhenAwake(task._id));
     return Task.findByIdAndUpdate(task._id, { dispatchError }, { returnDocument: "after" }).lean();
   }
   // A callback may already have moved the task on, so only advance it from "pending".
@@ -99,6 +108,14 @@ async function dispatch(task) {
   return Task.findByIdAndUpdate(
     task._id, { dispatchedAt: new Date(), dispatchError: null }, { returnDocument: "after" },
   ).lean();
+}
+
+async function sendWhenAwake(taskId) {
+  const { matchedCount } = await Task.updateOne({ _id: taskId, status: "pending" }, { dispatchError: WAKING });
+  if (!matchedCount) return;
+  await agent.waitUntilAwake();
+  const task = await Task.findOne({ _id: taskId, status: "pending" }).lean();
+  if (task) await dispatch(task, { wake: false });
 }
 
 export async function createTask(user, { prompt, startUrl = null, allowedDomains, title, workflow = null, scheduled = false }, idempotencyKey) {
@@ -150,7 +167,7 @@ export async function resendPendingTasks(now) {
   const waiting = await Task.find({
     status: "pending", updatedAt: { $lte: new Date(now - 60_000) }, createdAt: { $gte: new Date(now - 86_400_000) },
   }).sort({ updatedAt: 1 }).limit(10).lean();
-  const sent = await Promise.all(waiting.map(dispatch));
+  const sent = await Promise.all(waiting.map((task) => dispatch(task, { wake: false })));
   return sent.filter((task) => task && !task.dispatchError).length;
 }
 
@@ -171,7 +188,7 @@ export async function checkSilentTasks(now) {
       if (error.code !== "AGENT_TASK_UNKNOWN") return;
       if (task.lastSeq > 0 || task.status !== "queued") return failHere(task, "RUNNER_LOST", "The task runner lost this task, so it could not be finished. Start it again.");
       const waiting = await Task.findOneAndUpdate({ _id: task._id, status: "queued", lastSeq: 0 }, { status: "pending" }, { returnDocument: "after" }).lean();
-      if (waiting) await dispatch(waiting);
+      if (waiting) await dispatch(waiting, { wake: false });
     }
   }));
 }

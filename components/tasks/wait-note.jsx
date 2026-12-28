@@ -23,6 +23,7 @@ const Note = ({ children }) => <p className="mb-4 text-sm text-muted-foreground"
 export function WaitNote({ task, queue, events }) {
   const offline = useLiveStore((s) => s.runner?.online === false);
   const quick = task.mode === "quick";
+  if (task.waking) return <Note>Waking up the task runner… This takes about 30 seconds. Your task then starts by itself.</Note>;
   if (["pending", "queued"].includes(task.status)) {
     if (offline) return <Note>On hold: the task runner is offline. This task starts by itself when it’s back.{queue && ` It is number ${queue.position} in line.`}</Note>;
     if (!queue || task.status === "pending") return null;

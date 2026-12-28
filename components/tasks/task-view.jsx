@@ -57,7 +57,7 @@ export function TaskView({ id }) {
       </header>
 
       {error && <LoadError error={error} onRetry={refresh} />}
-      {task.dispatchError && task.status === "pending" && (
+      {task.dispatchError && task.status === "pending" && !task.waking && (
         <p role="alert" className="panel p-5 text-sm">
           The task is saved but has not started. {task.dispatchError} It starts by itself once the engine is back.
         </p>
@@ -169,7 +169,7 @@ function Controls({ task, refresh }) {
   }
   return (
     <div className="flex flex-wrap gap-2">
-      {task.status === "pending" && task.dispatchError && <Button disabled={busy} onClick={() => act("retry")}><RotateCw />Send again</Button>}
+      {task.status === "pending" && task.dispatchError && !task.waking && <Button disabled={busy} onClick={() => act("retry")}><RotateCw />Send again</Button>}
       {task.mode !== "quick" && ["queued", "running"].includes(task.status) && <Button variant="outline" disabled={busy} onClick={() => act("pause", "Pausing after the current step")}><Pause />Pause</Button>}
       {task.status === "paused" && <Button disabled={busy} onClick={() => act("resume")}><Play />Resume</Button>}
       <Button variant="outline" disabled={busy} onClick={() => act("cancel", "Cancelling")}><Ban />Cancel task</Button>

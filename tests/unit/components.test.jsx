@@ -105,6 +105,8 @@ describe("when the task runner is away", () => {
     expect(container.textContent).toContain("Number 3 in line. 2 tasks run at the same time.");
     act(() => useLiveStore.setState({ runner: { online: false, quickMode: false } }));
     expect(container.textContent).toContain("On hold");
+    rerender(<WaitNote task={{ status: "pending", waking: true }} queue={null} events={[]} />);
+    expect(container.textContent).toContain("Waking up the task runner… This takes about 30 seconds.");
     rerender(<WaitNote task={{ status: "running", mode: null }} queue={null} events={[]} />);
     expect(container.textContent).toContain("goes on from its last step");
     rerender(<WaitNote task={{ status: "completed", mode: null }} queue={null} events={[]} />);

@@ -1,5 +1,6 @@
 // Starts the separate copy and keeps it running until Ctrl+C:  node tests/failures/stack.mjs
 // Needs Docker, the engine image (docker compose build agent) and a build of the web app (npm run build).
+// ENGINE_IMAGE tests another image. FREE_HOST=1 gives the first engine what a free host does: 512 MB, 1 CPU, its own Redis, one task at a time.
 import { execFile, spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -12,14 +13,16 @@ const run = promisify(execFile);
 const docker = (...args) => run("docker", args);
 const engineCode = fileURLToPath(new URL("../../python-agent/app", import.meta.url));
 
-async function startEngine(name, port, db, extra) {
+const FREE_HOST = Boolean(process.env.FREE_HOST);
+
+async function startEngine(name, port, db, extra, limits = []) {
   const env = {
     AGENT_SERVICE_SECRET, WEB_APP_URL: `http://host.docker.internal:${PORTS.web}`, REDIS_URL: `redis://host.docker.internal:${PORTS.redis}/${db}`,
     DEFAULT_PROVIDER: "gemini", GEMINI_API_KEY: "not-a-real-key", GOOGLE_GEMINI_BASE_URL: `http://host.docker.internal:${PORTS.mock}`,
     ALLOW_PRIVATE_NETWORK: "true", ...extra, // the test websites are on this computer
   };
-  await docker("run", "-d", "--init", "--name", name, "-p", `127.0.0.1:${port}:8000`, "-v", `${engineCode}:/srv/app:ro`,
-    ...Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]), "webpilotai-agent:latest");
+  await docker("run", "-d", "--init", ...limits, "--name", name, "-p", `127.0.0.1:${port}:8000`, "-v", `${engineCode}:/srv/app:ro`,
+    ...Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]), process.env.ENGINE_IMAGE ?? "webpilotai-agent:latest");
 }
 
 let web;
@@ -55,7 +58,7 @@ await Promise.all([
 await run(process.execPath, ["scripts/sync-indexes.mjs"], { env: { ...process.env, MONGODB_URI } });
 startWeb();
 await Promise.all([
-  startEngine(NAMES.engineA, PORTS.engineA, 0, { MAX_CONCURRENT_TASKS: "2" }), // as in production
+  startEngine(NAMES.engineA, PORTS.engineA, 0, FREE_HOST ? { MAX_CONCURRENT_TASKS: "1", REDIS_URL: "" } : { MAX_CONCURRENT_TASKS: "2" }, FREE_HOST ? ["--memory", "512m", "--memory-swap", "512m", "--cpus", "1"] : []),
   startEngine(NAMES.engineB, PORTS.engineB, 1, { MAX_CONCURRENT_TASKS: "4", TASK_TIMEOUT_SECONDS: "30" }), // short time limit
 ]);
 

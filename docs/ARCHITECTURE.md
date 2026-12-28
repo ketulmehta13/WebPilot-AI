@@ -2,7 +2,7 @@
 
 Where every part of WebPilot runs, what it needs, and what a user notices when it is down. State of 2026-12-28.
 
-**In short:** the website, the API and the database are in the cloud. Everything that drives a real browser runs on one personal laptop: the agent engine, the task queue, the scheduler and the tunnel that connects them to the website. When the laptop is off, only [Quick mode](../README.md#quick-mode) can run tasks, and only reading tasks.
+**In short:** the website, the API and the database are in the cloud. Everything that drives a real browser runs on one personal laptop: the agent engine, the task queue, the scheduler and the tunnel that connects them to the website. When the laptop is off, only [Quick mode](../README.md#quick-mode) can run tasks, and only reading tasks. [FREE_HOSTING.md](FREE_HOSTING.md) describes how to move that part to a free host.
 
 ## Diagram
 

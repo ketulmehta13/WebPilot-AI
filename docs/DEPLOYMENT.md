@@ -10,6 +10,8 @@ Deploy in this order; each step needs values from the one before.
 | Agent engine | A container host that keeps processes running, such as Railway, Render, Fly.io or a VM |
 | Web app | Vercel |
 
+To run the engine for free and without a credit card, follow [FREE_HOSTING.md](FREE_HOSTING.md) instead of steps 2 and 4.
+
 Use separate databases, Redis instances and secrets for production and development.
 
 ## 1. MongoDB Atlas
@@ -52,7 +54,7 @@ Browsers never receive this key. They get one-hour tokens that can only listen t
    |---|---|
    | `AGENT_SERVICE_SECRET` | New random value, 32+ characters |
    | `WEB_APP_URL` | Your production address, for example `https://webpilot.example.com` |
-   | `REDIS_URL` | From step 2 |
+   | `REDIS_URL` | From step 2. Without it, the container starts a Redis of its own, whose data is lost with the container. Only for a single instance |
    | `DEFAULT_PROVIDER` | `anthropic`, `gemini` or `openai` |
    | `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENAI_API_KEY` | Keys for the providers you offer |
    | `MAX_CONCURRENT_TASKS` | Tasks at the same time per instance, 2 if not set. Others wait in line. The older name `WORKER_CONCURRENCY` still works. A task waiting for approval counts only for its first 2 minutes |

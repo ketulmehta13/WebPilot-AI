@@ -73,7 +73,7 @@ describe("quick mode", () => {
   const answer = { status: "done", reason: "", readNext: [], report: "One book.", columns: ["title", "price"], rows: [["Emma", "£5"]], usedPages: [1] };
   const verdict = { status: "passed", summary: "Matches", issues: [] };
   let answers; // what Gemini says, in order
-  let engineUp;
+  let engineUp, asleep;
   let prompts;
   const limit = () => Response.json({ error: { status: "RESOURCE_EXHAUSTED" } }, { status: 429 });
 
@@ -83,6 +83,7 @@ describe("quick mode", () => {
     PAUSES.overloaded.fill(1);
     answers = [plan, answer, verdict];
     engineUp = false;
+    asleep = false;
     prompts = [];
     readPage.mockReset().mockResolvedValue(page);
     vi.stubGlobal("fetch", vi.fn(async (url, init) => {
@@ -92,6 +93,11 @@ describe("quick mode", () => {
         const next = answers.shift();
         if (next instanceof Response) return next;
         return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(next) }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 2 } });
+      }
+      if (asleep) {
+        asleep = false;
+        engineUp = true;
+        return new Response("Bad Gateway", { status: 502 });
       }
       if (!engineUp) throw new Error("ECONNREFUSED");
       return Response.json({ ok: true }, { status: 202 });
@@ -154,6 +160,15 @@ describe("quick mode", () => {
     engineUp = true;
     expect(await resendPendingTasks(Date.now() + 120_000)).toBe(1);
     expect((await open(data.id)).task).toMatchObject({ status: "queued", dispatchError: null });
+  });
+
+  it("hands such a task over as soon as a sleeping engine is awake", async () => {
+    asleep = true;
+    answers = [{ ...plan, needsBrowser: true, reason: "A form must be filled in." }];
+    const { data } = await start();
+    expect(data.mode).toBe("quick");
+    await settled();
+    expect((await open(data.id)).task).toMatchObject({ status: "queued", waking: false, dispatchError: null });
   });
 
   it("also does so when the start page blocks automatic reading", async () => {

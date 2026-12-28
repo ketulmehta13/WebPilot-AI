@@ -47,6 +47,7 @@ Messages in quotes are what the user reads. Times were measured on this computer
 | 11a | Password reset, mail server down | 3 tries. The page says what to do if nothing arrives. For 5 minutes after a failure, new requests are told that emails cannot be sent |
 | 11b | Mail about a scheduled task, mail server down | Kept, and sent once the server is back |
 | 12 | Tab closed during a run, then opened again | Everything is there and goes on live |
+| 13 | The engine's host is asleep | "Waking up the task runner… This takes about 30 seconds." The task then starts by itself |
 
 ## Before the fixes
 
