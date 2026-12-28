@@ -103,7 +103,7 @@ What works without the laptop: the landing page, accounts, history, reports, edi
 
 ## Risks found
 
-Nothing here is fixed yet. Risks 1 to 5 come from reading the code and still have to be confirmed by the failure tests.
+Nothing here is fixed yet. Risks 1 to 6 were confirmed by the [failure tests](FAILURE_TESTS.md).
 
 | # | Risk | Where |
 |---|---|---|
