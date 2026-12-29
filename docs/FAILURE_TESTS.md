@@ -1,8 +1,8 @@
 # Failure tests
 
-What a user sees when a part of WebPilot breaks. Last run on 2026-12-28.
+What a user sees when a part of WebPilot breaks. Last run on 2026-12-29, with the small engine image for free hosts.
 
-**Result after the fixes: 26 passed, 0 failed, 2 could not be fully tested (6 and 7a).** Before the fixes: 10 passed, 16 failed.
+**Result after the fixes: 27 passed, 0 failed, 2 could not be fully tested (6 and 7a).** Before the fixes: 10 passed, 16 failed.
 
 The engine fixes need an engine built from this version. An older engine keeps the behaviour marked with *engine* in the table.
 
