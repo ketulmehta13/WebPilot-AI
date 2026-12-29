@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { useResource } from "@/hooks/use-resource";
 import { api } from "@/lib/api";
 import { submitOnce } from "@/lib/idempotency";
+import { startTask } from "@/lib/start-task";
 import { describeSchedule } from "@/lib/schedule";
 import { ScheduleForm } from "./schedule-form";
 import { WorkflowForm } from "./workflow-form";
@@ -98,12 +99,12 @@ function RunForm({ workflow }) {
     setBusy(true);
     try {
       const task = await submitOnce(JSON.stringify([workflow.id, variables]), (idempotencyKey) =>
-        api(`/workflows/${workflow.id}/run`, { method: "POST", body: { variables }, idempotencyKey }));
+        startTask(`/workflows/${workflow.id}/run`, { body: { variables }, idempotencyKey }));
       router.push(`/dashboard/tasks/${task.id}`);
     } catch (error) {
       setBusy(false);
       setErrors(error.fields ?? {});
-      if (!error.fields) toast.error(error.message);
+      if (!workflow.variables.some((v) => error.fields?.[v.name])) toast.error(error.message);
     }
   }
   return (

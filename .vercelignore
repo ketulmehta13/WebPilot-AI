@@ -1,4 +1,4 @@
-python-agent
+python-agent/tests
 tests
 docs
 docker-compose.yml

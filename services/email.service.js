@@ -1,5 +1,6 @@
 import "server-only";
 import nodemailer from "nodemailer";
+import { logError } from "@/lib/log";
 import { env } from "@/lib/env";
 import { Notification, User } from "@/models";
 import { recordEmail } from "./runner.service";
@@ -45,7 +46,7 @@ export async function deliverNotifications(limit = 20) {
       if (wanted) await sendEmail({ to: user.email, subject: mail.subject, text: mail.text });
       await Notification.updateOne({ _id: mail._id }, { sentAt: new Date() });
     } catch (error) {
-      console.error("[email]", error.code ?? error.message);
+      logError("[email]", error.code ?? error.message);
       await Notification.updateOne({ _id: mail._id }, { nextTryAt: new Date(Date.now() + 60_000 * 2 ** mail.attempts) });
       return; // the mail server has a problem, so do not try the rest now
     }

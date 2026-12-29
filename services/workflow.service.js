@@ -64,14 +64,14 @@ export function renderPrompt(workflow, values) {
   });
 }
 
-export async function runWorkflow(user, id, { variables }, idempotencyKey, { scheduled = false } = {}) {
+export async function runWorkflow(user, id, { variables }, idempotencyKey, { scheduled = false, visitor = null } = {}) {
   const workflow = await ownedWorkflow(user._id, id);
   const prompt = renderPrompt(workflow, variables);
   if (prompt.length > 4000) throw new AppError(400, "INVALID_INPUT", "The filled-in task is longer than 4000 characters.");
   const task = await createTask(
     user,
     { prompt, startUrl: workflow.startUrl, allowedDomains: workflow.allowedDomains, title: workflow.name, workflow: workflow._id, scheduled },
-    idempotencyKey,
+    idempotencyKey, visitor,
   );
   await Workflow.updateOne({ _id: id }, { $inc: { runCount: 1 }, lastRunAt: new Date() }, { timestamps: false });
   return task;

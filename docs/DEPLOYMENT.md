@@ -86,6 +86,9 @@ To handle more tasks, add instances; they share the queue. You can also run API 
    | `REALTIME_API_KEY`, `REALTIME_API_SECRET` | From step 3, if used |
    | `GEMINI_API_KEY` | Optional. Switches on Quick mode, which does reading tasks while the engine is unreachable. All users share this key and its limit |
    | `SMTP_URL`, `EMAIL_FROM` | Any mail provider, for example `smtps://user:password@smtp.example.com:465` and `WebPilot <no-reply@example.com>`. Write special characters in the user name or password URL-encoded. Without them, password reset and emails are off |
+   | `DEMO_MODE` | `limited` if not set. See [Free demo](../README.md#free-demo) for this and `DEMO_RUNS_PER_DAY`, `DEMO_MAX_STEPS` |
+   | `OWNER_EMAILS` | Your own account's email address. Otherwise you get the same few runs per day as everyone |
+   | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | The bot check. In the Cloudflare dashboard: Turnstile → Add widget, mode Managed, with the exact host name of your site |
 
 3. Choose a function region near the Atlas cluster.
 4. Deploy, then open `/api/health`. It reports on the web app, database, queue, worker, AI provider and email. `status` is `ok`, `degraded` (for example, the engine has not reported for 90 seconds) or `down` (the database does not answer; HTTP 503).
@@ -102,6 +105,7 @@ Create an account and run: *Collect the titles of the 5 top stories*, with start
 | Tasks run in "Quick mode" although the engine should be on | The web app cannot reach the engine: check `AGENT_SERVICE_URL` |
 | Task stays on "Queued" | No worker is running, or callbacks fail: look for `Callback for ... failed` in the engine log |
 | Scheduled workflows do not start | The engine log shows `Schedule check failed`: `WEB_APP_URL` is wrong or the secrets differ |
+| "The check for robots did not succeed" for everyone | The web app log shows `[turnstile] refused`. `invalid-input-secret`: wrong secret key. Otherwise check that the widget lists the site's host name |
 | No emails arrive | See the web app log for `[email]`: wrong `SMTP_URL`, or the provider refuses the sender address |
 | `HTTP 401` in the engine log | The secrets differ, a clock is off by over 5 minutes, or Deployment Protection is blocking callbacks |
 | "The agent engine has no API key for ..." | The key for that provider is missing in the engine |

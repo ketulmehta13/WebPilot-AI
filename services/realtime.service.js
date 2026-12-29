@@ -1,5 +1,6 @@
 import "server-only";
 import Ably from "ably";
+import { logError } from "@/lib/log";
 import { env } from "@/lib/env";
 
 let client;
@@ -33,6 +34,6 @@ export async function notifyTask(userId, taskId, { seq, status }) {
   try {
     await ably()?.channels.get(channelFor(userId)).publish("task", { taskId: String(taskId), seq, status });
   } catch (error) {
-    console.error("[realtime] publish failed", error.message);
+    logError("[realtime] publish failed", error.message);
   }
 }

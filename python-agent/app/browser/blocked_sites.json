@@ -1,0 +1,35 @@
+{
+  "about": "Sites that WebPilot never opens. Used by the engine (policy.py) and by the web app (lib/blocked-sites.js). `domains` include their subdomains. `endings` are the last part of a name. `beforeCountry` is the part before a two-letter country code, as in gov.in. `words` are looked for inside each part of a name, `lastWords` at its end and `firstWords` at its start, except in the names listed under `not`.",
+  "banking": {
+    "endings": ["bank"],
+    "lastWords": ["bank", "banking"],
+    "firstWords": ["bankof", "netbanking"],
+    "not": ["databank", "foodbank", "powerbank", "imagebank", "wordbank", "piggybank", "burbank", "eubank", "fairbank", "timebank", "jobbank", "riverbank", "seedbank", "questionbank", "testbank", "worldbank"],
+    "domains": [
+      "bank.sbi", "onlinesbi.sbi", "onlinesbi.com", "sbi.co.in", "sbicard.com", "icici.com", "kotak.com", "pnbindia.in", "bankbazaar.com", "npci.org.in", "bhimupi.org.in",
+      "paytm.com", "phonepe.com", "razorpay.com", "cred.club", "mobikwik.com", "billdesk.com", "zerodha.com", "groww.in", "upstox.com", "angelone.in", "etmoney.com",
+      "chase.com", "wellsfargo.com", "citi.com", "citigroup.com", "capitalone.com", "usaa.com", "schwab.com", "fidelity.com", "vanguard.com", "etrade.com", "robinhood.com", "americanexpress.com", "discover.com", "pnc.com", "ally.com", "chime.com", "sofi.com",
+      "paypal.com", "venmo.com", "stripe.com", "wise.com", "revolut.com", "monzo.com", "skrill.com", "neteller.com", "payoneer.com", "klarna.com", "cash.app", "westernunion.com", "moneygram.com", "visa.com", "mastercard.com",
+      "hsbc.com", "hsbc.co.uk", "hsbc.co.in", "barclays.com", "barclays.co.uk", "lloydsbank.com", "natwest.com", "santander.com", "santander.co.uk", "rbs.co.uk", "halifax.co.uk", "nationwide.co.uk", "sc.com", "dbs.com", "ocbc.com", "uob.com", "db.com", "ing.com", "ing.de", "bnpparibas.com", "societegenerale.com", "ubs.com", "bbva.com", "unicredit.it", "n26.com", "sparkasse.de", "rabobank.nl", "abnamro.nl", "commbank.com.au", "anz.com", "westpac.com.au", "nab.com.au", "td.com", "rbc.com", "scotiabank.com", "bmo.com", "cibc.com",
+      "coinbase.com", "binance.com", "kraken.com", "crypto.com", "bybit.com", "okx.com", "metamask.io", "blockchain.com", "wazirx.com", "coindcx.com"
+    ]
+  },
+  "government": {
+    "endings": ["gov", "mil"],
+    "beforeCountry": ["gov", "gob", "gouv", "govt", "gub", "mil"],
+    "domains": ["nic.in", "uidai.net.in", "europa.eu", "admin.ch", "bund.de", "elster.de", "canada.ca", "gc.ca", "go.jp", "go.kr", "go.id", "go.th", "go.ke", "go.tz", "gov.scot", "gov.wales", "gov.br", "belgium.be", "overheid.nl", "digid.nl", "government.nl", "regeringen.se", "skatteverket.se", "skat.dk", "borger.dk", "suomi.fi", "service-public.fr", "impots.fr", "gosuslugi.ru"]
+  },
+  "health": {
+    "endings": ["hospital", "doctor", "clinic", "pharmacy", "health"],
+    "lastWords": ["hospital", "hospitals", "pharmacy"],
+    "domains": [
+      "practo.com", "1mg.com", "pharmeasy.in", "netmeds.com", "apollo247.com", "apollohospitals.com", "apollopharmacy.in", "medplusmart.com", "tatahealth.com", "mfine.co", "lybrate.com", "maxhealthcare.in", "fortishealthcare.com", "narayanahealth.org", "manipalhospitals.com", "aiims.edu",
+      "nhs.uk", "nhs.scot", "mychart.com", "mychart.org", "epic.com", "kaiserpermanente.org", "kp.org", "mayoclinic.org", "clevelandclinic.org", "hopkinsmedicine.org", "webmd.com", "healthline.com", "drugs.com", "patient.info", "zocdoc.com", "teladoc.com", "goodrx.com", "cvs.com", "walgreens.com", "questdiagnostics.com", "labcorp.com", "uhc.com", "aetna.com", "cigna.com", "anthem.com", "humana.com", "bcbs.com", "betterhelp.com", "talkspace.com", "doctolib.fr", "doctolib.de", "jameda.de", "23andme.com", "who.int"
+    ]
+  },
+  "adult": {
+    "endings": ["xxx", "porn", "adult", "sex", "sexy"],
+    "words": ["porn", "xvideo", "xhamster", "xnxx", "hentai", "sexcam", "nudes"],
+    "domains": ["redtube.com", "youjizz.com", "onlyfans.com", "fansly.com", "chaturbate.com", "stripchat.com", "livejasmin.com", "bongacams.com", "cam4.com", "myfreecams.com", "brazzers.com", "spankbang.com", "eporner.com", "tnaflix.com", "beeg.com", "motherless.com", "literotica.com", "adultfriendfinder.com", "ashleymadison.com", "playboy.com", "rule34.xxx", "nhentai.net", "e-hentai.org", "f95zone.to", "erome.com", "coomer.su", "fetlife.com"]
+  }
+}

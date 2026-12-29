@@ -7,12 +7,16 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import { DateTime } from "@/components/shared/date-time";
 import { Field } from "@/components/shared/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { api, applyFieldErrors } from "@/lib/api";
+import { useResource } from "@/hooks/use-resource";
+import { applyFieldErrors } from "@/lib/api";
 import { submitOnce } from "@/lib/idempotency";
+import { startTask } from "@/lib/start-task";
+import { TEMPLATES } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 import { domainsText } from "@/lib/validations/common";
 import { createTaskSchema } from "@/lib/validations/task";
@@ -20,11 +24,7 @@ import { useLiveStore } from "@/store/live";
 
 const schema = z.object({ ...createTaskSchema.shape, allowedDomains: domainsText });
 
-const EXAMPLES = [
-  { label: "Compare plans", icon: Scale, about: "Free plans of three hosting providers", prompt: "Compare the current free plans of Vercel, Netlify and Cloudflare Pages: bandwidth, build minutes and limits on commercial use." },
-  { label: "Collect top stories", icon: ListChecks, about: "The 10 top stories on Hacker News", prompt: "Collect the title, points and link of the 10 top stories on Hacker News right now.", startUrl: "https://news.ycombinator.com" },
-  { label: "Look up a release", icon: Search, about: "The latest Python and what changed", prompt: "Find the latest stable Python release, its release date and the three biggest changes in it.", startUrl: "https://www.python.org" },
-];
+const ICONS = { "compare-plans": Scale, "top-stories": ListChecks, "latest-release": Search };
 const IDEAS = [
   "Compare the free plans of three hosting providers",
   "Collect the 10 top stories on Hacker News",
@@ -56,8 +56,27 @@ function useTypedPlaceholder(ref) {
   }, [ref]);
 }
 
+function Icon({ id }) {
+  const Shown = ICONS[id] ?? ListChecks;
+  return <Shown className="size-4 text-link" aria-hidden="true" />;
+}
+
+/** How many free runs are left, while tasks run on WebPilot's own AI key. */
+function DemoNote({ demo }) {
+  if (!demo?.active) return null;
+  const { left, limit, templatesOnly, resetsAt } = demo;
+  return (
+    <p className="mt-4 text-center text-[13px] text-muted-foreground">
+      {left > 0
+        ? <><strong className="font-medium text-foreground">{left} of {limit} free runs left today.</strong>{templatesOnly && " The free demo runs the examples below."}</>
+        : <><strong className="font-medium text-foreground">No free runs left today.</strong> New ones from <DateTime value={resetsAt} />.</>}
+    </p>
+  );
+}
+
 export function TaskComposer() {
   const router = useRouter();
+  const { data: demo, reload: reloadDemo } = useResource("/demo");
   const id = useId();
   const box = useRef(null);
   const [open, setOpen] = useState(false);
@@ -72,16 +91,17 @@ export function TaskComposer() {
   const submit = handleSubmit(async (values) => {
     try {
       const task = await submitOnce(JSON.stringify(values), (idempotencyKey) =>
-        api("/tasks", { method: "POST", body: values, idempotencyKey }));
+        startTask("/tasks", { body: values, idempotencyKey }));
       router.push(`/dashboard/tasks/${task.id}`);
     } catch (error) {
       if (!applyFieldErrors(error, form)) toast.error(error.message);
+      if (error.code === "DEMO_LIMIT") reloadDemo();
     }
   });
 
-  function fillExample({ prompt: text, startUrl = "" }) {
+  function fillExample({ prompt: text, startUrl }) {
     setValue("prompt", text, { shouldValidate: true });
-    setValue("startUrl", startUrl);
+    setValue("startUrl", startUrl ?? "");
     setOpen(!!startUrl);
     box.current?.focus();
   }
@@ -117,13 +137,14 @@ export function TaskComposer() {
           </Button>
         </div>
       </div>
+      <DemoNote demo={demo} />
       <p className="mt-4 text-center text-xs text-muted-foreground">The agent asks before it buys, sends, submits or deletes anything.<span className="pointer-coarse:hidden"> Press Ctrl + Enter to start.</span></p>
       <h2 className="mt-10 text-sm font-semibold">Or start from an example</h2>
       <ul className="mt-3 grid gap-3 sm:grid-cols-3">
-        {EXAMPLES.map(({ icon: Icon, ...example }) => (
-          <li key={example.label}>
+        {TEMPLATES.map((example) => (
+          <li key={example.id}>
             <button type="button" onClick={() => fillExample(example)} className="panel card-hover flex size-full flex-col items-start p-4 text-left">
-              <Icon className="size-4 text-link" aria-hidden="true" />
+              <Icon id={example.id} />
               <span className="mt-3 block text-sm font-medium">{example.label}</span>
               <span className="mt-1 block text-[13px] leading-snug text-muted-foreground">{example.about}</span>
             </button>

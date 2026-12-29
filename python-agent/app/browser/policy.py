@@ -2,7 +2,9 @@
 
 import asyncio
 import ipaddress
+import json
 import socket
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from app.errors import PolicyViolation
@@ -10,6 +12,32 @@ from app.errors import PolicyViolation
 ALLOWED_PORTS = {80, 443, 8080, 8443}
 # Ranges that embed an IPv4 address and could smuggle a private one past `is_global`.
 TRANSLATED = [ipaddress.ip_network(n) for n in ("64:ff9b::/96", "64:ff9b:1::/48", "2002::/16", "2001::/32")]
+
+
+_LIST = json.loads(Path(__file__).with_name("blocked_sites.json").read_text(encoding="utf-8"))
+_KINDS = {"banking": "banking or payment", "government": "government", "health": "health", "adult": "adult"}
+
+
+def blocked_category(host: str) -> str | None:
+    """Sites that no task may open, whatever the user says. The same rules as lib/blocked-sites.js in the web app."""
+    parts = host.rstrip(".").lower().split(".")
+    host, ending, before = ".".join(parts), parts[-1], parts[-2] if len(parts) > 1 else ""
+    words = [word for part in parts[:-1] for word in part.split("-")]
+    for category in _KINDS:
+        rules = {"words": [], "firstWords": [], "lastWords": [], "not": [], "endings": [], "beforeCountry": [], "domains": [], **_LIST[category]}
+        if ending in rules["endings"] or (len(ending) == 2 and before in rules["beforeCountry"]) or _matches(host, rules["domains"]):
+            return category
+        for word in words:
+            if word not in rules["not"] and (
+                any(w in word for w in rules["words"]) or word.startswith(tuple(rules["firstWords"])) or word.endswith(tuple(rules["lastWords"]))
+            ):
+                return category
+    return None
+
+
+def _refuse_blocked(host: str) -> None:
+    if category := blocked_category(host):
+        raise PolicyViolation(f"{host} is a {_KINDS[category]} site. WebPilot does not open banking, government, health or adult sites.")
 
 
 def _matches(host: str, domains: list[str]) -> bool:
@@ -34,6 +62,7 @@ class NetworkPolicy:
             raise PolicyViolation("Only http and https pages can be opened.")
         if parts.username or parts.password:
             raise PolicyViolation("URLs with embedded credentials are not allowed.")
+        _refuse_blocked(host)
         if _matches(host, self.blocked):
             raise PolicyViolation(f"{host} is on your blocklist.")
         if self.allowed and not _matches(host, self.allowed):
@@ -42,6 +71,7 @@ class NetworkPolicy:
     async def resolve(self, host: str, port: int) -> str:
         """Rules for every connection, subresources included. Returns the exact address to connect to."""
         host = host.strip("[]").rstrip(".").lower()
+        _refuse_blocked(host)  # again here, because a page can redirect
         if _matches(host, self.blocked):
             raise PolicyViolation(f"{host} is blocked")
         if not self.allow_private and port not in ALLOWED_PORTS:

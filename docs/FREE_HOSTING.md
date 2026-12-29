@@ -50,7 +50,7 @@ Measured on one computer with the limits of the Free plan (512 MB, 1 CPU):
    | `MAX_CONCURRENT_TASKS` | `1` |
 
 5. Deploy. `https://<the address>/health` must answer `{"status":"ok"}`.
-6. Stop the engine on the laptop. Two engines would both report to the site and hide each other's problems.
+6. If an engine still runs on a laptop, stop it. Two engines would both report to the site and hide each other's problems.
 
    ```bash
    docker compose stop agent

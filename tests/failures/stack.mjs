@@ -34,7 +34,7 @@ function startWeb() {
     env: {
       ...process.env, NODE_ENV: "production", MONGODB_URI, AUTH_SECRET, AGENT_SERVICE_SECRET, AGENT_SERVICE_URL: `http://127.0.0.1:${PORTS.tunnel}`, NEXT_PUBLIC_APP_URL: WEB,
       SMTP_URL: `smtp://127.0.0.1:${PORTS.smtp}`, EMAIL_FROM: "WebPilot <no-reply@localhost>", GEMINI_API_KEY: "not-a-real-key", GEMINI_MODEL: "gemini-3.5-flash-lite",
-      REALTIME_API_KEY: "", REALTIME_API_SECRET: "", MAX_ACTIVE_TASKS_PER_USER: "3",
+      REALTIME_API_KEY: "", REALTIME_API_SECRET: "", MAX_ACTIVE_TASKS_PER_USER: "3", DEMO_MODE: "off",
     },
   });
 }

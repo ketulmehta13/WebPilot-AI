@@ -1,4 +1,5 @@
 import "server-only";
+import { logError } from "@/lib/log";
 import { AppError, notFound } from "@/lib/errors";
 import { nextRun } from "@/lib/schedule";
 import { User, Workflow } from "@/models";
@@ -36,7 +37,7 @@ export async function removeSchedule(userId, id) {
 export async function tick(now = new Date()) {
   if ((await getRunner()).unreachableAt) await agent.ping(); // notices when its address works again
   const due = await Workflow.find({ "schedule.checkAt": { $lte: now } }).sort({ "schedule.checkAt": 1 }).limit(BATCH).lean();
-  const started = await Promise.all(due.map((workflow) => runDue(workflow, now).catch((error) => console.error("[schedule]", error))));
+  const started = await Promise.all(due.map((workflow) => runDue(workflow, now).catch((error) => logError("[schedule]", error))));
   const resent = await resendPendingTasks(now);
   await closeStalledTasks();
   await checkSilentTasks(now.getTime());

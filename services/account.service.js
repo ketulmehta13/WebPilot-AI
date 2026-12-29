@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
+import { logError } from "@/lib/log";
 import { hashToken } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { AppError } from "@/lib/errors";
@@ -44,7 +45,7 @@ async function sendLink(user, purpose) {
       }
     }
   } catch (error) {
-    console.error("[email]", purpose, error.code ?? error.message);
+    logError("[email]", purpose, error.code ?? error.message);
   }
 }
 

@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { env } from "@/lib/env";
 import { summarizeChanges } from "@/lib/diff";
 import { isTerminal, TERMINAL_STATUSES } from "@/lib/constants";
+import { scrubDeep } from "@/lib/log";
 import { AgentExecution, ApprovalRequest, BrowserSession, Screenshot, Task, TaskEvent, TaskResult, UsageRecord } from "@/models";
 import { deliverNotifications, queueNotification } from "./email.service";
 import { notifyTask } from "./realtime.service";
@@ -23,7 +24,7 @@ export async function applyAgentEvents({ taskId, events }, { quick = false } = {
   }
   if (task.closedHere) return { stop: true, lastSeq: task.lastSeq }; // cancelled or given up while the engine was away
   if (task.mode === "quick" && !quick) return { stop: true, lastSeq: 0 }; // the web app took it over while the engine was unreachable
-  const ordered = [...events].sort((a, b) => a.seq - b.seq);
+  const ordered = events.map(scrubDeep).sort((a, b) => a.seq - b.seq); // no key or password from a page or an address is stored
   for (const event of ordered) await applyEvent(task, event);
   if (task.scheduled && (await queueEmails(task, ordered))) after(() => deliverNotifications());
   const latest = await Task.findById(taskId).select("status lastSeq").lean();

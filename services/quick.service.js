@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
+import { logError } from "@/lib/log";
 import { env } from "@/lib/env";
 import { PageError, readPage } from "@/lib/read-page";
 import { agentCallbackSchema } from "@/lib/validations/agent-events";
@@ -143,7 +144,7 @@ export async function runQuickTask(task, memories) {
       return;
     }
     const known = error instanceof ModelError || error instanceof PageError;
-    if (!known && !signal.aborted) console.error("[quick]", String(task._id), error);
+    if (!known && !signal.aborted) logError("[quick]", String(task._id), error);
     const message = signal.aborted ? "Quick mode has a time limit of 2.5 minutes, and this task took longer." : known ? error.message : "Something went wrong in Quick mode. Run the task again.";
     journal.events = journal.events.slice(0, 1);
     journal.add("status", { status: "failed", error: { code: signal.aborted ? "TIME_LIMIT" : "QUICK_FAILED", message } }, { message });

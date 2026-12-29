@@ -18,6 +18,7 @@ import { useTask } from "@/hooks/use-task";
 import { api } from "@/lib/api";
 import { isTerminal } from "@/lib/constants";
 import { submitOnce } from "@/lib/idempotency";
+import { startTask } from "@/lib/start-task";
 import { ApprovalCard } from "./approval-card";
 import { ChangesView } from "./changes-view";
 import { EventLog } from "./event-log";
@@ -150,7 +151,7 @@ function Controls({ task, refresh }) {
   async function rerun() {
     setBusy(true);
     try {
-      const next = await submitOnce(`rerun-${task.id}`, (idempotencyKey) => api(`/tasks/${task.id}/rerun`, { method: "POST", idempotencyKey }));
+      const next = await submitOnce(`rerun-${task.id}`, (idempotencyKey) => startTask(`/tasks/${task.id}/rerun`, { idempotencyKey }));
       router.push(`/dashboard/tasks/${next.id}`);
     } catch (error) {
       toast.error(error.message);

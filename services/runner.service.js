@@ -1,4 +1,5 @@
 import "server-only";
+import { logError } from "@/lib/log";
 import { SystemStatus } from "@/models";
 
 const MAIN = { _id: "main" };
@@ -6,7 +7,7 @@ const SILENT_MS = 90_000; // the engine reports every 30 seconds
 
 const save = (values) => SystemStatus.updateOne(MAIN, { $set: values }, { upsert: true });
 /** Notes about the state of things must never break the work itself. */
-const quietly = (work) => work.catch((error) => console.error("[status]", error.message));
+const quietly = (work) => work.catch((error) => logError("[status]", error.message));
 
 /** The engine calls the scheduler every 30 seconds; that call is its sign of life. Older engines send no details. */
 export const recordHeartbeat = ({ workers = null, running = null, capacity = null, provider = null } = {}) =>

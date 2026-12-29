@@ -131,14 +131,15 @@ Fixed on the way:
 - Landing page: the background dots no longer blink. Cards rise into place when scrolled to and light up under the pointer; both respect reduced motion. The closing call to action is gone and the footer is new.
 - Landing sections now show small drawings of the app (live view, approval, plan, schedule, changes), and the footer is one line.
 - Dashboard: progress on running tasks, approvals stand out, one-click status filters in History, example cards and Ctrl + Enter on New task, a labelled Schedule button and marked blanks in Workflows.
-- Web app live on Vercel at https://webpilot-helpers.vercel.app with Vercel Web Analytics. Everything after `#` or `?` is removed from the reported addresses, because reset links carry their secret there. The engine runs on a personal computer behind an ngrok address for now, so live tasks only run while that computer is on. First live task: completed and verified in 28 seconds.
+- Web app live on Vercel at https://webpilot-helpers.vercel.app with Vercel Web Analytics. Everything after `#` or `?` is removed from the reported addresses, because reset links carry their secret there. The engine first ran on a personal computer behind an ngrok address. First live task: completed and verified in 28 seconds.
 - MongoDB Atlas: connected with a user limited to the `webpilot` database, indexes created, sign-in checked from the local app.
 - Quick mode: while the engine is off, the web app does reading tasks itself with Gemini, within 2.5 minutes. Tasks that need a browser wait for the engine. Tried with real pages and Gemini from a local test: Hacker News, books.toscrape.com with a followed link, Wikipedia and react.dev all completed in 5 to 9 seconds; a shopping task was correctly left for the engine. 18 new tests. Checked on the live site on 2026-12-28 with the engine disconnected: the Hacker News task completed and verified in 17 seconds, and a shopping task was left for the engine.
 - Reliability (2026-12-28): heartbeat, public health report, offline banner, place in line, cancelling without the engine, and a reason for every task that ends early. The engine retries the AI, keeps to its time limits and survives browser crashes. All [failure tests](docs/FAILURE_TESTS.md) pass on a separate copy. Both parts are live; the laptop engine was rebuilt on 2026-12-28, and a real task on the live site completed and was verified.
-- Free hosting (2026-12-28): the engine image shrank from 4.15 GB to 1.85 GB and can bring its own Redis, so it fits Railway's Free plan. A sleeping host is woken by the next task. Prepared and tested with the same limits on one computer; not deployed yet. See [FREE_HOSTING.md](docs/FREE_HOSTING.md).
+- Free hosting (2026-12-28): the engine image shrank from 4.15 GB to 1.85 GB and can bring its own Redis, so it fits Railway's Free plan. A sleeping host is woken by the next task. See [FREE_HOSTING.md](docs/FREE_HOSTING.md). Live on Railway since 2026-12-29: a real task on the live site completed and was verified in 44 seconds.
+- Protection for the launch (2026-12-29): three free runs a day per visitor with few steps, an optional bot check, limits per internet address, a list of sites that are never opened, and no keys, cookies or passwords in logs and stored events. See [Free demo](README.md#free-demo).
 
 ## Not verified yet
 
 - Sending through a real mail provider such as Gmail.
 - Live runs with Anthropic and OpenAI. Only their request format was checked, against a local stand-in.
-- Ably and a hosted engine. These need accounts.
+- Ably. This needs an account.

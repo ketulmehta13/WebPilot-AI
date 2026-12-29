@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import time
 
 import httpx
@@ -7,7 +8,7 @@ import pytest
 from pydantic import SecretStr
 from fastapi.testclient import TestClient
 
-from app.browser.policy import NetworkPolicy, is_public
+from app.browser.policy import NetworkPolicy, blocked_category, is_public
 from app.browser.proxy import EgressProxy, _pipe
 from app.errors import PolicyViolation, TaskFailed
 from app.main import create_app
@@ -19,6 +20,7 @@ from app.services.runner import Runner
 from app.services.scheduler import TICK_PATH, Scheduler
 from app.services.store import QUEUE, UNDELIVERED
 from app.services.worker import MAX_ATTEMPTS, Worker
+from app.scrub import protect_logs, scrub
 from app.signing import signature_headers, verify_signature
 from app.tools.risk import assess, assess_navigation, has_card_number
 from tests.conftest import PLAN, SECRET, TASK_ID, scripted
@@ -68,6 +70,67 @@ async def test_proxy_rules_reject_private_names_and_odd_ports():
     for host, port in [("localhost", 80), ("127.0.0.1", 443), ("[::1]", 80), ("1.1.1.1", 22), ("x.ads.example", 443), ("0x7f.1", 80)]:
         with pytest.raises((PolicyViolation, ConnectionError)):
             await policy.resolve(host, port)
+
+
+# The same cases as in tests/unit/safety.test.js of the web app.
+BLOCKED = {
+    "banking": ["www.chase.com", "netbanking.hdfcbank.com", "bank.sbi", "paypal.com", "any.bank", "my-bank.example", "PayPal.com."],
+    "government": ["irs.gov", "www.gov.uk", "incometax.gov.in", "army.mil", "service.gouv.fr", "uidai.gov.in"],
+    "health": ["www.nhs.uk", "practo.com", "city-hospital.example", "my.clinic"],
+    "adult": ["pornhub.com", "de.xhamster.com", "site.xxx"],
+}
+OPEN = [
+    "example.com", "news.ycombinator.com", "python.org", "github.com", "wikipedia.org", "bankrate.com", "worldbank.org", "burbank.example", "governance.example",
+    "amazon.in", "bbc.co.uk", "sussex.ac.uk", "essex.ac.uk", "middlesex.edu", "scunthorpe.example", "booking.com", "healthyrecipes.example", "127.0.0.1", "localhost",
+]
+
+
+@pytest.mark.parametrize(("category", "host"), [(c, h) for c, hosts in BLOCKED.items() for h in hosts])
+async def test_sensitive_sites_are_never_opened(category, host):
+    assert blocked_category(host) == category
+    policy = NetworkPolicy([host.rstrip(".").lower()], [], allow_private=True)  # not even when the user lists the site
+    with pytest.raises(PolicyViolation, match="does not open"):
+        policy.check_page(f"https://{host}/")
+    with pytest.raises(PolicyViolation):
+        await policy.resolve(host, 443)
+
+
+def test_ordinary_sites_are_not_mistaken_for_sensitive_ones():
+    assert [h for h in OPEN if blocked_category(h)] == []
+
+
+# ── secrets ──────────────────────────────────────────────────────────────────
+def test_secrets_are_removed_from_text():
+    for line, secret in [
+        ("key AIza" + "x" * 35, "xxxxx"), ("Authorization: Bearer abc.def-123456", "abc.def"), ("Cookie: sid=12345; other=9", "12345"),
+        ("redis://default:hunter22@host:6379", "hunter22"), ("GET /cb?token=abcdef&x=1", "abcdef"), ('{"password": "hunter22"}', "hunter22"),
+    ]:
+        assert secret not in scrub(line) and "[hidden]" in scrub(line), line
+    assert scrub("Opened https://shop.example/bikes?page=2") == "Opened https://shop.example/bikes?page=2"
+
+
+def test_the_log_hides_secrets_in_messages_and_tracebacks():
+    lines = []
+    handler = logging.Handler()
+    handler.emit = lambda record: lines.append(handler.format(record))
+    root = logging.getLogger()
+    root.addHandler(handler)
+    try:
+        protect_logs(["my-own-secret-value"])
+        protect_logs(["my-own-secret-value"])  # a second call must not wrap twice
+        try:
+            raise ValueError("refused my-own-secret-value")
+        except ValueError:
+            logging.getLogger("x").exception("call with password=hunter22 failed")
+    finally:
+        root.removeHandler(handler)
+    assert "ValueError" in lines[0] and "Traceback" in lines[0]
+    assert "my-own-secret" not in lines[0] and "hunter22" not in lines[0]
+
+
+def test_pasted_settings_lose_their_line_break():
+    settings = Settings(_env_file=None, agent_service_secret=SECRET + "\n", web_app_url="https://web.test\n")
+    assert settings.web_app_url == "https://web.test" and settings.secrets == [SECRET]
 
 
 # ── action risk ──────────────────────────────────────────────────────────────

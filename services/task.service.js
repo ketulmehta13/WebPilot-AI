@@ -1,6 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import { ACTIVE_STATUSES, isTerminal } from "@/lib/constants";
+import { blockedReason } from "@/lib/blocked-sites";
 import { env } from "@/lib/env";
 import { compareResults } from "@/lib/diff";
 import { AppError, notFound } from "@/lib/errors";
@@ -8,6 +9,7 @@ import {
   AgentExecution, ApprovalRequest, BrowserSession, Screenshot, Task, TaskEvent, TaskResult, UsageRecord, User, UserMemory,
 } from "@/models";
 import * as agent from "./agent.service";
+import { demoSteps, takeDemoRun } from "./demo.service";
 import { canRunQuick, closeStalledQuickTasks, runQuickTask } from "./quick.service";
 import { getRunner } from "./runner.service";
 import { cancelHere, closeStalledTasks, failHere } from "./task-end.service";
@@ -118,11 +120,13 @@ async function sendWhenAwake(taskId) {
   if (task) await dispatch(task, { wake: false });
 }
 
-export async function createTask(user, { prompt, startUrl = null, allowedDomains, title, workflow = null, scheduled = false }, idempotencyKey) {
+export async function createTask(user, { prompt, startUrl = null, allowedDomains, title, workflow = null, scheduled = false }, idempotencyKey, visitor = null) {
   if (idempotencyKey) {
     const existing = await Task.findOne({ user: user._id, idempotencyKey }).lean();
     if (existing) return publicTask(existing);
   }
+  const blocked = startUrl && blockedReason(new URL(startUrl).hostname);
+  if (blocked) throw new AppError(400, "BLOCKED_SITE", blocked, { fields: { startUrl: blocked } });
   await closeStalled(user._id);
   const max = env().MAX_ACTIVE_TASKS_PER_USER;
   const tooMany = () =>
@@ -132,6 +136,7 @@ export async function createTask(user, { prompt, startUrl = null, allowedDomains
   }
 
   const prefs = user.preferences;
+  const giveBack = await takeDemoRun(user, { prompt, startUrl }, visitor);
   let task;
   try {
     task = await Task.create({
@@ -146,17 +151,18 @@ export async function createTask(user, { prompt, startUrl = null, allowedDomains
         blockedDomains: prefs.blockedDomains,
         approvalMode: prefs.approvalMode,
         provider: prefs.provider,
-        maxSteps: prefs.maxSteps,
+        maxSteps: demoSteps(user, prefs.maxSteps),
       },
       ...(idempotencyKey && { idempotencyKey }),
     });
   } catch (error) {
+    await giveBack();
     if (error.code !== 11000 || !idempotencyKey) throw error;
     return publicTask(await Task.findOne({ user: user._id, idempotencyKey }).lean()); // lost a double-submit race
   }
   // Simultaneous requests can all pass the first check. Counting again after the insert closes that gap.
   if ((await Task.countDocuments({ user: user._id, status: { $in: ACTIVE_STATUSES } })) > max) {
-    await Task.deleteOne({ _id: task._id });
+    await Promise.all([Task.deleteOne({ _id: task._id }), giveBack()]);
     throw tooMany();
   }
   return publicTask(await dispatch(task.toObject()));
@@ -252,9 +258,9 @@ export async function changesSinceLastRun(task, result) {
 }
 
 /** Starts the same task again, under the user's current settings. */
-export async function rerunTask(user, taskId, idempotencyKey) {
+export async function rerunTask(user, taskId, idempotencyKey, visitor) {
   const { prompt, startUrl, title, workflow, policy } = await ownedTask(user._id, taskId);
-  return createTask(user, { prompt, startUrl, title, workflow, allowedDomains: policy.allowedDomains }, idempotencyKey);
+  return createTask(user, { prompt, startUrl, title, workflow, allowedDomains: policy.allowedDomains }, idempotencyKey, visitor);
 }
 
 const publicResult = (r) => ({

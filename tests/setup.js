@@ -12,6 +12,7 @@ process.env.AGENT_SERVICE_SECRET = "test-agent-secret-0123456789-0123456789";
 process.env.MONGODB_URI = `${inject("mongoUri")}wp-${randomUUID().slice(0, 8)}`;
 
 process.env.SMTP_URL = "smtp://mail.test:25";
+process.env.DEMO_MODE = "off"; // demo.test.js switches it on
 
 // Work handed to after() is collected; tests wait for it with settled().
 globalThis.afterWork = [];

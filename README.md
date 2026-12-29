@@ -44,6 +44,21 @@ Without the engine, the web app can still do reading tasks by itself. It is on w
 
 Pages are downloaded under the same address rules as in the engine: public addresses only, checked again on every redirect. Table values that are not on a page word for word are reported in the result. The code is in `services/quick.service.js` and `lib/read-page.js`.
 
+## Free demo
+
+Tasks run on the AI key of whoever hosts WebPilot, so each visitor gets a few runs per day. `DEMO_MODE` in the web app decides how strict this is:
+
+| `DEMO_MODE` | Meaning |
+|---|---|
+| `limited` (default) | `DEMO_RUNS_PER_DAY` runs (3) with at most `DEMO_MAX_STEPS` steps (15), for any task |
+| `templates` | The same, and only for the ready-made tasks in `lib/templates.js` |
+| `off` | No limits. For your own computer or a private site |
+
+- A visitor is counted by account, by a cookie and by internet address; whichever is used up first counts. People who share an address, such as an office or a mobile network, also share its runs. Days change at midnight UTC.
+- Running a task again and scheduled runs count too. A schedule counts only for its account. Trying to send the same task again does not count.
+- Accounts listed in `OWNER_EMAILS` have no limits.
+- **Bot check:** with `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set, Cloudflare Turnstile checks every start. Most people see nothing. If Cloudflare cannot be reached, no task starts. It is free and needs no card.
+
 ## Run it locally
 
 You need Node.js 24+, Docker, and an API key for Anthropic, Gemini or OpenAI.
@@ -115,6 +130,9 @@ To try the whole product without an AI key, start `python -m tests.e2e_engine` i
 - **Between services:** HMAC-SHA256 over timestamp, method, path and body, valid for 5 minutes. AI keys exist only on the servers: in the engine and, for Quick mode, in the web app's environment variables.
 - **Approvals:** fixed rules, not the model, decide that purchases, form submissions, messages and deletions need approval. So does opening an address the model wrote itself if it could carry data to an unfamiliar site. An approval counts only for the exact button you saw. Passwords, card data and files are never filled in.
 - **Browser:** each task has its own Chromium. All its traffic passes a proxy that refuses private network addresses and blocked sites, including after redirects.
+- **Sites that are never opened:** banking and payment, government, health and adult sites, in the engine and in Quick mode, even if the user lists them. The list is `python-agent/app/browser/blocked_sites.json`. No list is complete: it knows official endings such as `.gov` and `.bank`, common words and well-known names.
+- **Limits per address:** 1200 API calls a minute from one address, whatever the account, besides stricter limits for sign-in and for starting tasks. Signed calls from the engine are exempt.
+- **Secrets in logs and reports:** both parts write to the log through a filter that hides keys, cookies, passwords and the service's own secrets (`lib/log.js`, `app/scrub.py`). Keys and tokens are also removed from task events before they are stored.
 - **Prompt injection:** page text is fenced as untrusted, and the rules above hold even if the model is fooled. For sensitive work, also set an allowlist of sites.
 
 Limits worth knowing:

@@ -1,8 +1,8 @@
 # Architecture
 
-Where every part of WebPilot runs, what it needs, and what a user notices when it is down. State of 2026-12-28.
+Where every part of WebPilot runs, what it needs, and what a user notices when it is down. State of 2026-12-29.
 
-**In short:** the website, the API and the database are in the cloud. Everything that drives a real browser runs on one personal laptop: the agent engine, the task queue, the scheduler and the tunnel that connects them to the website. When the laptop is off, only [Quick mode](../README.md#quick-mode) can run tasks, and only reading tasks. [FREE_HOSTING.md](FREE_HOSTING.md) describes how to move that part to a free host.
+**In short:** everything runs in the cloud, on free plans. The website and API are on Vercel, the database is on MongoDB Atlas, and everything that drives a real browser runs in one container on Railway: the agent engine, the task queue and the scheduler. When that container is down, only [Quick mode](../README.md#quick-mode) can run tasks, and only reading tasks. [FREE_HOSTING.md](FREE_HOSTING.md) describes the host, its limits and the way back to a laptop.
 
 ## Diagram
 
@@ -10,26 +10,24 @@ Where every part of WebPilot runs, what it needs, and what a user notices when i
 flowchart LR
   user([User's browser])
 
-  subgraph cloud["Cloud, always on"]
+  subgraph cloud["Always on"]
     web["Next.js on Vercel<br/>pages, API, Quick mode"]
     db[("MongoDB Atlas")]
     gemini["Gemini API"]
     ably["Ably (optional)"]
     smtp["SMTP server (optional)"]
+    turnstile["Cloudflare Turnstile (optional)"]
   end
 
-  subgraph laptop["Laptop, only while it is on"]
-    tunnel["ngrok tunnel"]
-    subgraph docker["Docker Desktop"]
-      subgraph engine["Agent container, one Python process"]
-        api["Engine API"]
-        worker["Worker, 2 tasks at once"]
-        dispatcher["Dispatcher"]
-        scheduler["Scheduler clock"]
-      end
-      chromium["Chromium, one per task"]
-      redis[("Redis<br/>queue and task state")]
+  subgraph railway["Railway Free, one container, 0.5 GB"]
+    subgraph engine["One Python process"]
+      api["Engine API"]
+      worker["Worker, 1 task at once"]
+      dispatcher["Dispatcher"]
+      scheduler["Scheduler clock"]
     end
+    chromium["Chromium, one per task"]
+    redis[("Redis<br/>queue and task state")]
   end
 
   sites["Websites"]
@@ -39,9 +37,10 @@ flowchart LR
   web --> db
   web --> ably
   web --> smtp
+  web -- "is it a person?" --> turnstile
   web -- "Quick mode" --> gemini
   web -- "Quick mode" --> sites
-  web -- "signed requests" --> tunnel --> api
+  web -- "signed requests" --> api
   api --> redis
   redis --> worker
   worker --> chromium --> sites
@@ -58,30 +57,26 @@ flowchart LR
 | **Frontend** (`app/`, `components/`) | Vercel | Push to `main` | Vercel | cannot open the site |
 | **Web API** (`app/api`, `services/`) | Vercel functions, US East (`iad1`) | A request | MongoDB for every route | cannot sign in or see anything. Tasks already in the engine go on, and their events are kept for 3 days |
 | **Database** | MongoDB Atlas | Always on | Atlas | sees "Something went wrong on our side" or the general error page, after up to 8 seconds |
-| **Tunnel** | **Laptop**, ngrok | `Go live.cmd`, by hand | Laptop, its internet connection, ngrok | sees the same as with the engine down. Running tasks go on and still report their progress |
-| **Engine API** (`python-agent/app/main.py`) | **Laptop**, Docker | `docker compose up`, by hand | Redis, tunnel | gets Quick mode for reading tasks. Others are saved as "not started" and sent again for a day |
-| **Task queue** (`store.py`) | **Laptop**, Redis in Docker, saved to a Docker volume | With the engine | Docker | sees the same as with the engine down |
-| **Browser worker** (`worker.py`, `runner.py`, `browser/`) | **Laptop**, in the same process as the engine API | With the engine | Redis, AI provider, about 1 GB of memory per task | sees a running task stop moving, with no message. It goes on from its last checkpoint once the engine is back |
-| **Dispatcher** (`dispatcher.py`) | **Laptop**, same process | With the engine | Redis, web API | sees no progress. Events are sent later, in order |
-| **Scheduler** (`scheduler.py` is the clock, `schedule.service.js` decides) | Clock on the **laptop**, logic on Vercel | With the engine | Engine, web API, MongoDB | gets no scheduled runs. However late the engine comes back, each schedule runs once |
+| **Engine API** (`python-agent/app/main.py`) | Railway | Push to `main` | Redis | gets Quick mode for reading tasks. Others are saved as "not started" and sent again for a day |
+| **Task queue** (`store.py`) | Railway, Redis in the same container, not saved to a disk | With the engine | Engine container | sees the same as with the engine down. A new deployment empties it |
+| **Browser worker** (`worker.py`, `runner.py`, `browser/`) | Railway, in the same process as the engine API | With the engine | Redis, AI provider, memory | sees that the task runner is offline. A task that cannot go on ends with a reason |
+| **Dispatcher** (`dispatcher.py`) | Railway, same process | With the engine | Redis, web API | sees no progress. Events are sent later, in order |
+| **Scheduler** (`scheduler.py` is the clock, `schedule.service.js` decides) | Clock on Railway, logic on Vercel | With the engine | Engine, web API, MongoDB | gets no scheduled runs. However late the engine comes back, each schedule runs once |
 | **Quick mode** (`quick.service.js`) | Vercel function, at most 2.5 minutes | By itself, when the engine cannot be reached | `GEMINI_API_KEY` on Vercel | has no fallback: tasks wait for the engine |
 | **Email** (`email.service.js`) | Any SMTP server. Locally Mailpit in Docker | A request, an engine event or the scheduler | `SMTP_URL`; retries also need the scheduler clock | gets no email. Mail about scheduled tasks is tried 6 times and kept for 2 days. Password reset and confirmation mails are tried once |
 | **Live updates** | Ably, or polling every 2 seconds | A page opens | Ably keys | notices nothing: pages poll instead |
 | **AI provider** | Gemini (`gemini-3.5-flash-lite`), a key shared by all users. Anthropic and OpenAI are supported, but the engine has no key for them | A task step | Key, free limit | sees the task fail with a reason: limit reached, overloaded, or key refused |
 
-## What only works while the laptop is on
+## What only works while the engine is on
 
 - Tasks that need a real browser: clicking, typing, forms, and pages that need JavaScript.
 - Watching the browser live, screenshots, approvals, pause and resume.
 - Scheduled workflows, including those that only read pages.
 - Sending waiting tasks again, and retrying emails.
 
-Two more things to know:
+**There is one worker** with 1 task at a time. Everyone else waits in line and sees their place.
 
-- **Nothing starts by itself.** The containers have no restart policy, and the tunnel is a window that has to stay open. After a restart or a closed window, someone has to run `Go live.cmd` again.
-- **There is one worker process** with 2 tasks at a time. Everyone else waits, and is not told how many are ahead.
-
-What works without the laptop: the landing page, accounts, history, reports, editing workflows, analytics, settings, and Quick mode.
+What works without the engine: the landing page, accounts, history, reports, editing workflows, analytics, settings, and Quick mode.
 
 ## How a task runs
 
@@ -99,15 +94,16 @@ What works without the laptop: the landing page, accounts, history, reports, edi
 | Task events | MongoDB | 90 days |
 | Screenshots, stored as images in the database | MongoDB | 14 days |
 | Emails about scheduled tasks | MongoDB | 2 days |
-| Queue, checkpoints, undelivered events | Redis on the laptop | 3 days |
+| Counters for limits, with addresses of the free demo only as keyed hashes | MongoDB | A minute to a day |
+| Queue, checkpoints, undelivered events | Redis in the engine's container | 3 days, or until the next deployment |
 
 ## Risks found
 
-Risks 1 to 6 were confirmed by the [failure tests](FAILURE_TESTS.md) and are **fixed**; 4 needs an engine built from the current version. Risks 7 to 9 are open.
+Risks 1 to 6 were confirmed by the [failure tests](FAILURE_TESTS.md) and are **fixed**. Risk 7 is smaller since the free demo has [limits](../README.md#free-demo). Risks 8 and 9 are open. They were found while the engine ran on a laptop.
 
 | # | Risk | Where |
 |---|---|---|
-| 1 | If the laptop goes off during a task, the task shows "running" without an end. Nothing in the web app notices. After 3 days Redis forgets the task, so it can never finish by itself | `services/task.service.js`, `store.py` |
+| 1 | If the engine goes off during a task, the task shows "running" without an end. Nothing in the web app notices. After 3 days Redis forgets the task, so it can never finish by itself | `services/task.service.js`, `store.py` |
 | 2 | The engine can be asked to cancel only while it is reachable, so such a task cannot be cancelled either. It counts towards the user's limit of 3 active tasks | `cancelTask` |
 | 3 | A task that the engine did not accept within a day is never sent again, but stays "not started" and also counts towards the limit | `resendPendingTasks` |
 | 4 | The 15-minute limit is checked only between steps. A slow step can go past it, and the task may still end as "completed" | `navigator.py` |
@@ -121,4 +117,4 @@ Risks 1 to 6 were confirmed by the [failure tests](FAILURE_TESTS.md) and are **f
 
 - Which optional variables are set on Vercel: `SMTP_URL`, `REALTIME_API_KEY`, `REALTIME_API_SECRET`.
 - The Atlas plan and region, and how much space is in use.
-- The limits of the Gemini key and of the ngrok account.
+- The limits of the Gemini key.

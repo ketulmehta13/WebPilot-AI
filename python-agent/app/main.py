@@ -18,6 +18,7 @@ from app.services.runner import Runner
 from app.services.scheduler import Scheduler
 from app.services.store import TERMINAL, Store
 from app.services.worker import Worker
+from app.scrub import protect_logs
 from app.signing import verify_signature
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s", stream=sys.stdout)
@@ -59,12 +60,14 @@ def connect_redis(settings: Settings) -> Redis:
 
 def create_app(settings: Settings | None = None, store: Store | None = None, runner: Runner | None = None) -> FastAPI:
     settings = settings or get_settings()
+    protect_logs([*settings.secrets, settings.redis_url])
     store = store or Store(connect_redis(settings))
     if settings.allow_private_network:
         log.warning("ALLOW_PRIVATE_NETWORK is on: the browser can reach internal addresses. For tests only.")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        protect_logs([*settings.secrets, settings.redis_url])  # again: uvicorn may have set up its own log since
         jobs = []
         if settings.run_worker:
             worker = Worker(store, runner or Runner(store, settings), settings.worker_concurrency)

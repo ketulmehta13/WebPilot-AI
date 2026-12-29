@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import AliasChoices, Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Provider = Literal["anthropic", "gemini", "openai"]
@@ -35,6 +35,17 @@ class Settings(BaseSettings):
 
     # Tests drive a site on 127.0.0.1. Never enable this in a deployment: it turns off SSRF protection.
     allow_private_network: bool = False
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _without_line_breaks(cls, value):
+        """Values pasted into a host's settings page often end with a line break."""
+        return value.strip() if isinstance(value, str) else value
+
+    @property
+    def secrets(self) -> list[str]:
+        keys = (self.agent_service_secret, self.anthropic_api_key, self.gemini_api_key, self.openai_api_key)
+        return [k.get_secret_value() for k in keys if k]
 
     @property
     def provider_ready(self) -> str | None:

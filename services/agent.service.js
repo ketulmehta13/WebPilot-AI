@@ -1,4 +1,5 @@
 import "server-only";
+import { logError } from "@/lib/log";
 import { env } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import { signatureHeaders } from "@/lib/signing";
@@ -28,7 +29,7 @@ async function callAgent(method, path, payload, timeout = TIMEOUT_MS) {
       cache: "no-store",
     });
   } catch (error) {
-    console.error("[agent]", method, path, error.message);
+    logError("[agent]", method, path, error.message);
     await recordUnreachable();
     throw new AgentUnavailable(undefined, error.name === "TimeoutError");
   }
@@ -37,7 +38,7 @@ async function callAgent(method, path, payload, timeout = TIMEOUT_MS) {
     await recordReachable();
     return json;
   }
-  console.error("[agent]", method, path, response.status, json?.detail);
+  logError("[agent]", method, path, response.status, json?.detail);
   // Only the engine answers with a detail. A tunnel or proxy in front of a stopped engine sends a 404 page of its own.
   if (!json?.detail) {
     await recordUnreachable();

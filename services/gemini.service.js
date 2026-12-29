@@ -1,6 +1,7 @@
 import "server-only";
 import { setTimeout as wait } from "node:timers/promises";
 import { z } from "zod";
+import { logError } from "@/lib/log";
 import { env } from "@/lib/env";
 
 const CALL_MS = 30_000;
@@ -41,7 +42,7 @@ export async function askGemini({ system, prompt, schema }, signal, say = () => 
         const text = json?.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? "").join("") ?? "";
         return { answer: schema.parse(JSON.parse(text)), inputTokens, outputTokens };
       }
-      console.error("[gemini]", response.status, json?.error?.status);
+      logError("[gemini]", response.status, json?.error?.status);
       const badKey = [401, 403].includes(response.status) || (response.status === 400 && /api key/i.test(json?.error?.message));
       if (badKey) throw new ModelError("The AI service did not accept WebPilot's API key. This has to be fixed on our side, your task is fine.");
       if (response.status === 429) {
@@ -52,7 +53,7 @@ export async function askGemini({ system, prompt, schema }, signal, say = () => 
     } catch (error) {
       if (error instanceof ModelError) throw error;
       signal.throwIfAborted();
-      console.error("[gemini]", error.name); // no message: it may quote the page
+      logError("[gemini]", error.name); // no message: it may quote the page
       if (error.name === "TimeoutError" && ++timeouts === TIMEOUTS) last = true;
     } finally {
       clearTimeout(slow);
